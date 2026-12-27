@@ -1,6 +1,6 @@
 # RS-Key Web Flasher
 
-Download, sign, and flash [RS-Key](https://github.com/TheMaxMur/RS-Key) firmware on RP2350 devices from the browser: **[flash.rskey.dev](https://flash.rskey.dev/)**
+Download, sign, and flash [RS-Key](https://github.com/RS-Key/RS-Key) firmware on RP2350 devices from the browser: **[flash.rskey.dev](https://flash.rskey.dev/)**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">

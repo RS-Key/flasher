@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ShieldCheck } from "lucide-react";
+import { RS_KEY_RELEASE_API } from "../lib/repository";
 import { demoUrl } from "../lib/demo";
 import { createReleaseAttestationLoader, RS_KEY_REPOSITORY_URL } from "../lib/release-attestation";
 import {
@@ -19,7 +20,7 @@ import { Notice } from "./ui/feedback";
 type AttestationCheck = { status: "pending" | "verified" | "failed"; error?: string };
 
 const API_SOURCE_KEY = "rs-key-flasher-api-source";
-const GITHUB_RELEASES_URL = "https://api.github.com/repos/TheMaxMur/RS-Key/releases?per_page=100";
+const GITHUB_RELEASES_URL = `${RS_KEY_RELEASE_API}?per_page=100`;
 
 interface ReleaseCatalogProps {
   loading: boolean;

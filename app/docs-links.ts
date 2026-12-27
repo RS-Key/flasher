@@ -1,4 +1,4 @@
-const DOCS = "https://themaxmur.github.io/RS-Key";
+const DOCS = "https://docs.rskey.dev";
 
 export const RS_KEY_DOCS = {
   threatModel: `${DOCS}/threat-model.html`,

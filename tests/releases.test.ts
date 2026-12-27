@@ -149,7 +149,7 @@ describe("release asset parsing", () => {
         name: "rs-key-v0.4.10-default.uf2",
         size: 4096,
         digest: `sha256:${"A".repeat(64)}`,
-        browser_download_url: "https://github.com/TheMaxMur/RS-Key/releases/download/v0.4.10/rs-key-v0.4.10-default.uf2",
+        browser_download_url: "https://github.com/RS-Key/RS-Key/releases/download/v0.4.10/rs-key-v0.4.10-default.uf2",
       }, {
         id: 18,
         name: "old.uf2",
@@ -167,7 +167,7 @@ describe("release asset parsing", () => {
       name: "rs-key-v0.4.10-default.uf2",
       size: 4096,
       sha256: "a".repeat(64),
-      downloadUrl: "https://github.com/TheMaxMur/RS-Key/releases/download/v0.4.10/rs-key-v0.4.10-default.uf2",
+      downloadUrl: "https://github.com/RS-Key/RS-Key/releases/download/v0.4.10/rs-key-v0.4.10-default.uf2",
     }]);
   });
 });

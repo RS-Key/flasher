@@ -27,7 +27,7 @@ describe("firmware asset URL", () => {
     vi.stubGlobal("fetch", fetcher);
     await downloadVerifiedAsset({ ...asset, sha256: await sha256Hex(bytes) }, undefined, true);
     expect(fetcher).toHaveBeenCalledExactlyOnceWith(
-      "https://api.github.com/repos/TheMaxMur/RS-Key/releases/assets/42",
+      "https://api.github.com/repos/RS-Key/RS-Key/releases/assets/42",
       { headers: { Accept: "application/octet-stream" } },
     );
   });

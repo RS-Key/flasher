@@ -1,3 +1,4 @@
+import { RS_KEY_REPOSITORY } from "../lib/repository";
 import {
   PREVIEW_VARIANTS,
   previewAssetFilename,
@@ -534,7 +535,7 @@ async function startArchiveUpload(request: Request, env: PreviewEnv): Promise<Re
   } catch (error) {
     return invalid(error instanceof Error ? error.message : "Invalid preview upload.");
   }
-  if (String(metadata.repositoryId) !== trust.repositoryId) {
+  if (metadata.repository !== RS_KEY_REPOSITORY || String(metadata.repositoryId) !== trust.repositoryId) {
     return invalid("Preview metadata does not match the authenticated repository.");
   }
   const origin = new URL(request.url).origin;
@@ -612,7 +613,7 @@ async function uploadPreview(request: Request, env: PreviewEnv): Promise<Respons
     return invalid(error instanceof Error ? error.message : "Invalid preview upload.");
   }
   const { metadata, files } = upload;
-  if (String(metadata.repositoryId) !== trust.repositoryId) {
+  if (metadata.repository !== RS_KEY_REPOSITORY || String(metadata.repositoryId) !== trust.repositoryId) {
     return invalid("Preview metadata does not match the authenticated repository.");
   }
   const buildId = await beginUpload(

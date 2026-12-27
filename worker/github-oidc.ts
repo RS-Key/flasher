@@ -1,3 +1,5 @@
+import { RS_KEY_OWNER_ID, RS_KEY_REPOSITORY, RS_KEY_REPOSITORY_ID } from "../lib/repository";
+
 const GITHUB_OIDC_ISSUER = "https://token.actions.githubusercontent.com";
 const GITHUB_OIDC_JWKS_URL = `${GITHUB_OIDC_ISSUER}/.well-known/jwks`;
 const CLOCK_SKEW_SECONDS = 60;
@@ -146,7 +148,10 @@ export async function verifyGitHubOidcToken(
       numericDate(claims.exp) && claims.exp > now - CLOCK_SKEW_SECONDS &&
       numericDate(claims.nbf) && claims.nbf <= now + CLOCK_SKEW_SECONDS &&
       numericDate(claims.iat) && claims.iat <= now + CLOCK_SKEW_SECONDS &&
-      String(claims.repository_id) === trust.repositoryId &&
+      claims.repository === RS_KEY_REPOSITORY &&
+      claims.repository_owner_id === RS_KEY_OWNER_ID &&
+      trust.repositoryId === String(RS_KEY_REPOSITORY_ID) &&
+      claims.repository_id === trust.repositoryId &&
       claims.workflow_ref === trust.workflowRef &&
       claims.event_name === "workflow_run";
   } catch {

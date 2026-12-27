@@ -10,7 +10,7 @@
     "ASSET_PUBLIC_BASE_URL": "https://rskey-assets.cofob.dev",
     "GITHUB_OIDC_AUDIENCE": "https://rskey.fob.wtf/api/previews",
     "GITHUB_OIDC_REPOSITORY_ID": "1266469959",
-    "GITHUB_OIDC_WORKFLOW_REF": "TheMaxMur/RS-Key/.github/workflows/preview-publish.yml@refs/heads/main",
+    "GITHUB_OIDC_WORKFLOW_REF": "RS-Key/RS-Key/.github/workflows/preview-publish.yml@refs/heads/main",
     // This account uses Workers Paid. Change the value to "claims" before a change to Workers Free.
     "RELEASE_ATTESTATION_MODE": "signature"
   },

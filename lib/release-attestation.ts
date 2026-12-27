@@ -1,7 +1,6 @@
 import type { Release } from "./releases";
+import { releasePublisher, RS_KEY_REPOSITORY, RS_KEY_REPOSITORY_ID } from "./repository";
 
-export const RS_KEY_REPOSITORY = "TheMaxMur/RS-Key";
-export const RS_KEY_REPOSITORY_ID = 1266469959;
 export const RS_KEY_REPOSITORY_URL = `https://github.com/${RS_KEY_REPOSITORY}`;
 export const RS_KEY_RELEASES_URL = `${RS_KEY_REPOSITORY_URL}/releases`;
 export const GITHUB_RELEASE_PREDICATE = "https://in-toto.io/attestation/release/v0.2";
@@ -102,9 +101,11 @@ export function assertReleaseAttestationClaims(release: Release, attestation: Re
   }
 
   const statement = parseReleaseStatement(attestation.bundle);
-  const purl = `pkg:github/${RS_KEY_REPOSITORY}@${release.tag}`;
+  const publisher = releasePublisher(release.tag, release.id, attestation.refDigest);
+  const purl = `pkg:github/${publisher.repository}@${release.tag}`;
   const predicate = statement.predicate;
-  if (predicate.tag !== release.tag || predicate.repository !== RS_KEY_REPOSITORY ||
+  if (predicate.tag !== release.tag || predicate.repository !== publisher.repository ||
+      predicate.ownerId !== publisher.ownerId ||
       predicate.repositoryId !== String(RS_KEY_REPOSITORY_ID) ||
       predicate.packageId !== String(RS_KEY_REPOSITORY_ID) ||
       predicate.databaseId !== String(release.id) || predicate.purl !== purl) {

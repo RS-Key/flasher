@@ -1,4 +1,4 @@
-import { RS_KEY_REPOSITORY } from "./release-attestation";
+import { RS_KEY_RELEASE_API } from "./repository";
 import type { FirmwareAsset } from "./releases";
 
 export function assetUrl(asset: FirmwareAsset, directGitHub = false): string {
@@ -11,7 +11,7 @@ export function assetUrl(asset: FirmwareAsset, directGitHub = false): string {
   }
   if (asset.source === "local") throw new Error("A local firmware file has no download URL.");
   if (directGitHub) {
-    return `https://api.github.com/repos/${RS_KEY_REPOSITORY}/releases/assets/${asset.id}`;
+    return `${RS_KEY_RELEASE_API}/assets/${asset.id}`;
   }
   const query = new URLSearchParams({
     tag: asset.tag,

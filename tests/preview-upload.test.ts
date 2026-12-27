@@ -46,18 +46,18 @@ async function hexDigest(bytes: Uint8Array): Promise<string> {
 async function metadata() {
   return {
     schemaVersion: 2,
-    repository: "TheMaxMur/RS-Key",
+    repository: "RS-Key/RS-Key",
     repositoryId: 1266469959,
     event: "pull_request",
     runId: 123,
     runAttempt: 2,
-    runUrl: "https://github.com/TheMaxMur/RS-Key/actions/runs/123",
+    runUrl: "https://github.com/RS-Key/RS-Key/actions/runs/123",
     commitSha: "a".repeat(40),
     branch: "preview/api",
     actor: "contributor",
     sourceRepository: "contributor/RS-Key",
     createdAt: "2026-08-28T12:00:00.000Z",
-    pullRequests: [{ number: 16, title: "Preview", url: "https://github.com/TheMaxMur/RS-Key/pull/16", baseBranch: "main" }],
+    pullRequests: [{ number: 16, title: "Preview", url: "https://github.com/RS-Key/RS-Key/pull/16", baseBranch: "main" }],
     assets: PREVIEW_VARIANTS.map((variant) => ({
       variant, filename: previewAssetFilename(variant), size: 512, sha256: "b".repeat(64),
     })),
@@ -184,6 +184,7 @@ describe("preview archive upload", () => {
     expect((await start(await metadata(), "other")).status).toBe(401);
     expect((await put(archive, { token: "other" })).status).toBe(401);
     expect((await put(archive, { id: "999:1" })).status).toBe(404);
+    expect((await start({ ...await metadata(), repository: "TheMaxMur/RS-Key" })).status).toBe(400);
     expect((await start({ ...await metadata(), repositoryId: 5 })).status).toBe(400);
     expect((await read("/api/previews/123%3A2/archive")).status).toBe(405);
   });

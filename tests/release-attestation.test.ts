@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { verifyReleaseAttestationClient } from "../lib/release-attestation-client";
 import {
   assertReleaseAttestationClaims,
+  parseReleaseStatement,
   createReleaseAttestationLoader,
   fetchReleaseAttestation,
   fetchReleaseAttestations,
@@ -24,6 +25,53 @@ describe("GitHub keyless release attestation", () => {
   it("verifies the official release bundle in the browser verifier", async () => {
     const { release, attestation } = testData();
     await expect(verifyReleaseAttestationClient(release, attestation)).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ["RS-Key/RS-Key", "293686327", true],
+    ["TheMaxMur/RS-Key", "31189199", false],
+    ["RS-Key/RS-Key", "31189199", false],
+  ] as const)("checks claims for a new tag from %s with owner ID %s", (repository, ownerId, accepted) => {
+    const { release, attestation } = testData();
+    const statement = parseReleaseStatement(attestation.bundle);
+    release.tag = "v9.9.9";
+    release.id = 900000001;
+    const purl = `pkg:github/${repository}@${release.tag}`;
+    const ref = statement.subject.find((s) => s.uri === statement.predicate.purl)!;
+    ref.uri = purl;
+    Object.assign(statement.predicate, { repository, ownerId, tag: release.tag, databaseId: String(release.id), purl });
+    attestation.bundle.dsseEnvelope!.payload = btoa(JSON.stringify(statement));
+    const check = () => assertReleaseAttestationClaims(release, attestation);
+    if (accepted) expect(check).not.toThrow();
+    else expect(check).toThrow(/does not describe/);
+  });
+
+  it("binds a legacy release to its original owner, release ID and Git tag object", () => {
+    const { release, attestation } = testData();
+    const statement = parseReleaseStatement(attestation.bundle);
+    const check = () => assertReleaseAttestationClaims(release, attestation);
+    const encode = () => { attestation.bundle.dsseEnvelope!.payload = btoa(JSON.stringify(statement)); };
+    statement.predicate.ownerId = "293686327";
+    encode();
+    expect(check).toThrow(/does not describe/);
+    statement.predicate.ownerId = "31189199";
+    release.id += 1;
+    statement.predicate.databaseId = String(release.id);
+    encode();
+    expect(check).toThrow(/does not describe/);
+    release.id -= 1;
+    statement.predicate.databaseId = String(release.id);
+    const digest = "f".repeat(40);
+    statement.subject.find((s) => s.uri === statement.predicate.purl)!.digest!.sha1 = digest;
+    attestation.refDigest = `sha1:${digest}`;
+    encode();
+    expect(check).toThrow(/does not describe/);
+  });
+
+  it("rejects a different repository ID even when the name matches", () => {
+    const { release, attestation } = testData();
+    attestation.repositoryId += 1;
+    expect(() => assertReleaseAttestationClaims(release, attestation)).toThrow(/wrong repository ID/);
   });
 
   it("rejects an asset digest that is not in the signed statement", () => {
@@ -61,6 +109,7 @@ describe("GitHub keyless release attestation", () => {
     });
 
     await expect(fetchReleaseAttestation(release, undefined, fetcher)).resolves.toEqual(attestation);
+    expect(String(fetcher.mock.calls[0][0])).toContain("/repos/RS-Key/RS-Key/git/ref/");
     expect(String(fetcher.mock.calls[1][0])).toContain(`/attestations/${attestation.refDigest}`);
   });
 

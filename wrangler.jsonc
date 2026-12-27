@@ -14,7 +14,7 @@
     "ASSET_PUBLIC_BASE_URL": "https://assets.rskey.dev",
     "GITHUB_OIDC_AUDIENCE": "https://flash.rskey.dev/api/previews",
     "GITHUB_OIDC_REPOSITORY_ID": "1266469959",
-    "GITHUB_OIDC_WORKFLOW_REF": "TheMaxMur/RS-Key/.github/workflows/preview-publish.yml@refs/heads/main",
+    "GITHUB_OIDC_WORKFLOW_REF": "RS-Key/RS-Key/.github/workflows/preview-publish.yml@refs/heads/main",
     "RELEASE_ATTESTATION_MODE": "claims"
   },
   // Add the "id" and "database_id" of the target account before the first deploy. See docs/deployment.md.

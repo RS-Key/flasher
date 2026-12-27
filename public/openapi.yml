@@ -153,8 +153,8 @@ paths:
                         commitSha: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
                         branch: preview/api
                         actor: contributor
-                        runUrl: https://github.com/TheMaxMur/RS-Key/actions/runs/123
-                        repository: TheMaxMur/RS-Key
+                        runUrl: https://github.com/RS-Key/RS-Key/actions/runs/123
+                        repository: RS-Key/RS-Key
                         sourceRepository: contributor/RS-Key
                         createdAt: "2026-08-28T12:00:00.000Z"
                         publishedAt: "2026-08-28T12:05:00.000Z"
@@ -162,7 +162,7 @@ paths:
                         pullRequests:
                           - number: 16
                             title: Preview API
-                            url: https://github.com/TheMaxMur/RS-Key/pull/16
+                            url: https://github.com/RS-Key/RS-Key/pull/16
                             baseBranch: main
                         assetCount: 20
                     nextCursor: null
@@ -217,7 +217,7 @@ paths:
                   type: string
                   description: JSON-encoded PreviewUploadMetadata document.
                   example: >-
-                    {"schemaVersion":1,"repository":"TheMaxMur/RS-Key","repositoryId":1266469959,"event":"pull_request","runId":123,"runAttempt":2,"runUrl":"https://github.com/TheMaxMur/RS-Key/actions/runs/123","commitSha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","branch":"preview/api","actor":"contributor","sourceRepository":"contributor/RS-Key","createdAt":"2026-08-28T12:00:00.000Z","pullRequests":[{"number":16,"title":"Preview API","url":"https://github.com/TheMaxMur/RS-Key/pull/16","baseBranch":"main"}],"assets":[{"variant":"default","filename":"firmware-default.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"pqc","filename":"firmware-pqc.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"fips","filename":"firmware-fips.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"fips-pqc","filename":"firmware-fips-pqc.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"strong-pin","filename":"firmware-strong-pin.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"strong-pin-pqc","filename":"firmware-strong-pin-pqc.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"always-uv","filename":"firmware-always-uv.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"always-uv-pqc","filename":"firmware-always-uv-pqc.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"strict-up","filename":"firmware-strict-up.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"strict-up-pqc","filename":"firmware-strict-up-pqc.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"display","filename":"firmware-display.uf2","size":2004992,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"2mb","filename":"firmware-2mb.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"16mb","filename":"firmware-16mb.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"board-waveshare-one","filename":"firmware-board-waveshare-one.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"board-tenstar-usb","filename":"firmware-board-tenstar-usb.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"board-seeed-xiao","filename":"firmware-board-seeed-xiao.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"board-waveshare-touch-lcd","filename":"firmware-board-waveshare-touch-lcd.uf2","size":2004992,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"board-abrobot-4m","filename":"firmware-board-abrobot-4m.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"board-abrobot-16m","filename":"firmware-board-abrobot-16m.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"strict-config","filename":"firmware-strict-config.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]}
+                    {"schemaVersion":1,"repository":"RS-Key/RS-Key","repositoryId":1266469959,"event":"pull_request","runId":123,"runAttempt":2,"runUrl":"https://github.com/RS-Key/RS-Key/actions/runs/123","commitSha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","branch":"preview/api","actor":"contributor","sourceRepository":"contributor/RS-Key","createdAt":"2026-08-28T12:00:00.000Z","pullRequests":[{"number":16,"title":"Preview API","url":"https://github.com/RS-Key/RS-Key/pull/16","baseBranch":"main"}],"assets":[{"variant":"default","filename":"firmware-default.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"pqc","filename":"firmware-pqc.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"fips","filename":"firmware-fips.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"fips-pqc","filename":"firmware-fips-pqc.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"strong-pin","filename":"firmware-strong-pin.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"strong-pin-pqc","filename":"firmware-strong-pin-pqc.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"always-uv","filename":"firmware-always-uv.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"always-uv-pqc","filename":"firmware-always-uv-pqc.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"strict-up","filename":"firmware-strict-up.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"strict-up-pqc","filename":"firmware-strict-up-pqc.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"display","filename":"firmware-display.uf2","size":2004992,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"2mb","filename":"firmware-2mb.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"16mb","filename":"firmware-16mb.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"board-waveshare-one","filename":"firmware-board-waveshare-one.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"board-tenstar-usb","filename":"firmware-board-tenstar-usb.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"board-seeed-xiao","filename":"firmware-board-seeed-xiao.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"board-waveshare-touch-lcd","filename":"firmware-board-waveshare-touch-lcd.uf2","size":2004992,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"board-abrobot-4m","filename":"firmware-board-abrobot-4m.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"board-abrobot-16m","filename":"firmware-board-abrobot-16m.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"variant":"strict-config","filename":"firmware-strict-config.uf2","size":1615360,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]}
                 "asset:default": { $ref: "#/components/schemas/BinaryAsset" }
                 "asset:pqc": { $ref: "#/components/schemas/BinaryAsset" }
                 "asset:fips": { $ref: "#/components/schemas/BinaryAsset" }
@@ -801,8 +801,8 @@ components:
         commitSha: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
         branch: preview/api
         actor: contributor
-        runUrl: https://github.com/TheMaxMur/RS-Key/actions/runs/123
-        repository: TheMaxMur/RS-Key
+        runUrl: https://github.com/RS-Key/RS-Key/actions/runs/123
+        repository: RS-Key/RS-Key
         sourceRepository: contributor/RS-Key
         createdAt: "2026-08-28T12:00:00.000Z"
         publishedAt: "2026-08-28T12:05:00.000Z"
@@ -810,6 +810,6 @@ components:
         pullRequests:
           - number: 16
             title: Preview API
-            url: https://github.com/TheMaxMur/RS-Key/pull/16
+            url: https://github.com/RS-Key/RS-Key/pull/16
             baseBranch: main
         assetCount: 20

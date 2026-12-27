@@ -1,4 +1,5 @@
 import { OLD_DOMAIN_PARAMETER } from "../lib/old-domain";
+import { RS_KEY_RELEASE_API, RS_KEY_REPOSITORY } from "../lib/repository";
 import { fetchReleaseAttestations } from "../lib/release-attestation";
 import {
   parseAntiRollbackEpochMarker,
@@ -21,8 +22,7 @@ import {
   publicAssetUrl,
 } from "./storage";
 
-const REPOSITORY = "TheMaxMur/RS-Key";
-const RELEASES_KEY = "releases:v2";
+const RELEASES_KEY = "releases:v3";
 // The hourly trigger refreshes releases. Only much older data is reported as stale.
 const STALE_AFTER = 24 * 60 * 60 * 1000;
 const RETRY_DELAY = 5 * 60 * 1000;
@@ -115,6 +115,7 @@ function cacheResponse(ctx: WorkerContext, key: Request, response: Response): vo
 
 function apiCacheKey(request: Request): Request {
   const url = new URL(request.url);
+  if (url.pathname === "/api/releases") url.searchParams.set("catalog", RELEASES_KEY);
   url.searchParams.sort();
   return new Request(url.toString(), { method: "GET" });
 }
@@ -250,7 +251,7 @@ async function getReleases(env: Env, force = false): Promise<{ value: CachedRele
     // A 304 response keeps the cached releases, so do not ask for one when they need more verification.
     const mode = attestationMode(env);
     const etag = cached?.releases.every((release) => verificationSatisfies(release, mode)) ? cached.etag : undefined;
-    const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`, {
+    const response = await fetch(`${RS_KEY_RELEASE_API}?per_page=100`, {
       headers: githubHeaders(env, etag),
     });
 
@@ -307,7 +308,7 @@ function releaseStorageKey(tag: string, name: string): string {
 }
 
 function sourceUrl(tag: string, name: string): string {
-  return `https://github.com/${REPOSITORY}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;
+  return `https://github.com/${RS_KEY_REPOSITORY}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;
 }
 
 function hashBytes(hex: string): ArrayBuffer {
@@ -359,7 +360,7 @@ async function serveAsset(request: Request, env: Env, assetId: number): Promise<
     let releases = manifest?.releases ?? [];
     // A direct GitHub catalog may include a new tag before the next KV refresh.
     if (!releases.some((release) => release.tag === tag)) {
-      const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/releases/tags/${tag}`, {
+      const response = await fetch(`${RS_KEY_RELEASE_API}/tags/${tag}`, {
         headers: githubHeaders(env),
       });
       if (response.status === 404) return json({ error: "Unknown release tag." }, { status: 404 });

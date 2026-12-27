@@ -15,7 +15,7 @@ import {
 const OIDC_TRUST: GitHubOidcTrust = {
   audience: "https://rskey.fob.wtf/api/previews",
   repositoryId: "1266469959",
-  workflowRef: "TheMaxMur/RS-Key/.github/workflows/preview-publish.yml@refs/heads/main",
+  workflowRef: "RS-Key/RS-Key/.github/workflows/preview-publish.yml@refs/heads/main",
 };
 
 function base64Url(bytes: Uint8Array): string {
@@ -44,7 +44,9 @@ async function signedOidcToken(overrides: Record<string, unknown> = {}): Promise
     exp: now + 300,
     nbf: now - 5,
     iat: now - 5,
+    repository: "RS-Key/RS-Key",
     repository_id: OIDC_TRUST.repositoryId,
+    repository_owner_id: "293686327",
     workflow_ref: OIDC_TRUST.workflowRef,
     event_name: "workflow_run",
     ...overrides,
@@ -57,12 +59,12 @@ async function signedOidcToken(overrides: Record<string, unknown> = {}): Promise
 function metadata(): PreviewUploadMetadata {
   return {
     schemaVersion: 1,
-    repository: "TheMaxMur/RS-Key",
+    repository: "RS-Key/RS-Key",
     repositoryId: 1266469959,
     event: "pull_request",
     runId: 123,
     runAttempt: 2,
-    runUrl: "https://github.com/TheMaxMur/RS-Key/actions/runs/123",
+    runUrl: "https://github.com/RS-Key/RS-Key/actions/runs/123",
     commitSha: "a".repeat(40),
     branch: "preview/api",
     actor: "contributor",
@@ -71,7 +73,7 @@ function metadata(): PreviewUploadMetadata {
     pullRequests: [{
       number: 16,
       title: "Preview API",
-      url: "https://github.com/TheMaxMur/RS-Key/pull/16",
+      url: "https://github.com/RS-Key/RS-Key/pull/16",
       baseBranch: "main",
     }],
     assets: PREVIEW_VARIANTS.map((variant) => ({
@@ -150,6 +152,15 @@ describe("preview upload contract", () => {
     );
     expect(response?.status).toBe(503);
     await expect(response?.json()).resolves.toEqual({ error: "Preview storage is not configured." });
+  });
+
+  it.each([
+    { repository: "TheMaxMur/RS-Key" },
+    { repository_owner_id: "31189199" },
+    { workflow_ref: "TheMaxMur/RS-Key/.github/workflows/preview-publish.yml@refs/heads/main" },
+  ])("rejects a previous publisher claim %j", async (claims) => {
+    const { token, jwk } = await signedOidcToken(claims);
+    await expect(verifyGitHubOidcToken(token, OIDC_TRUST, async () => [jwk])).resolves.toBe(false);
   });
 
   it("verifies GitHub OIDC signature and publisher identity", async () => {
@@ -260,8 +271,8 @@ describe("preview upload contract", () => {
       commit_sha: "a".repeat(40),
       branch: "preview/api",
       actor: "contributor",
-      run_url: "https://github.com/TheMaxMur/RS-Key/actions/runs/123",
-      repository: "TheMaxMur/RS-Key",
+      run_url: "https://github.com/RS-Key/RS-Key/actions/runs/123",
+      repository: "RS-Key/RS-Key",
       source_repository: "contributor/RS-Key",
       metadata_json: "private raw metadata",
       created_at: now - 60,

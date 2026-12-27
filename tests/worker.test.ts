@@ -100,7 +100,7 @@ beforeEach(async () => {
 describe("Worker cache", () => {
   it("serves release metadata from the Cloudflare edge cache", async () => {
     const kv = new MemoryKv();
-    kv.values.set("releases:v2", JSON.stringify({
+    kv.values.set("releases:v3", JSON.stringify({
       refreshedAt: Date.now(),
       releases: [cachedRelease()],
     }));
@@ -173,7 +173,7 @@ describe("Worker cache", () => {
 
   it("keeps the original filename in the storage key and response", async () => {
     const kv = new MemoryKv();
-    kv.values.set("releases:v2", JSON.stringify({
+    kv.values.set("releases:v3", JSON.stringify({
       refreshedAt: Date.now(),
       releases: [cachedRelease()],
     }));
@@ -211,7 +211,7 @@ describe("Worker cache", () => {
 
   it("serves stale KV metadata when GitHub is down", async () => {
     const kv = new MemoryKv();
-    kv.values.set("releases:v2", JSON.stringify({
+    kv.values.set("releases:v3", JSON.stringify({
       refreshedAt: 1,
       releases: [cachedRelease()],
     }));
@@ -234,7 +234,7 @@ describe("Worker cache", () => {
 
   it("keeps revalidated data fresh if a concurrent KV write fails", async () => {
     const kv = new MemoryKv();
-    kv.values.set("releases:v2", JSON.stringify({ refreshedAt: 1, etag: "old", releases: [cachedRelease()] }));
+    kv.values.set("releases:v3", JSON.stringify({ refreshedAt: 1, etag: "old", releases: [cachedRelease()] }));
     vi.spyOn(kv, "put").mockRejectedValue(new Error("KV write limit"));
     vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 304 })));
     const response = await worker.fetch(
@@ -245,7 +245,7 @@ describe("Worker cache", () => {
 
   it("ignores an old stale edge entry and verifies only new immutable releases", async () => {
     const kv = new MemoryKv();
-    kv.values.set("releases:v2", JSON.stringify({ refreshedAt: 1, releases: [cachedRelease()] }));
+    kv.values.set("releases:v3", JSON.stringify({ refreshedAt: 1, releases: [cachedRelease()] }));
     const edge = new MemoryEdgeCache();
     vi.stubGlobal("caches", { default: edge });
     const request = new Request("https://flasher.test/api/releases");
@@ -271,7 +271,7 @@ describe("Worker cache", () => {
 
   it("verifies a tag missing from KV before mirroring a direct GitHub selection", async () => {
     const kv = new MemoryKv();
-    kv.values.set("releases:v2", JSON.stringify({ refreshedAt: 1, releases: [] }));
+    kv.values.set("releases:v3", JSON.stringify({ refreshedAt: 1, releases: [] }));
     const storage = { head: vi.fn(async () => null), put: vi.fn() };
     const fetcher = vi.fn().mockResolvedValueOnce(Response.json({
       id: 100, tag_name: "v1.0.0", immutable: true,
@@ -322,7 +322,7 @@ describe("Worker cache", () => {
       reason: "A downgrade-exploitable bug was fixed.",
     });
     expect(manifest.releases[0]).not.toHaveProperty("body");
-    expect(JSON.parse(kv.values.get("releases:v2") || "{}").releases[0]).not.toHaveProperty("body");
+    expect(JSON.parse(kv.values.get("releases:v3") || "{}").releases[0]).not.toHaveProperty("body");
   });
 
   it("does not publish assets when the server-side attestation check fails", async () => {
@@ -348,7 +348,7 @@ describe("Worker cache", () => {
 
     expect(response.status).toBe(502);
     await expect(response.json()).resolves.toMatchObject({ error: expect.stringContaining("invalid keyless signature") });
-    expect(kv.values.has("releases:v2")).toBe(false);
+    expect(kv.values.has("releases:v3")).toBe(false);
   });
 
   it("uses the release tag and exact filename for storage paths", () => {
@@ -358,7 +358,7 @@ describe("Worker cache", () => {
 
   it("lists release storage metadata and keeps unmatched objects", async () => {
     const kv = new MemoryKv();
-    kv.values.set("releases:v2", JSON.stringify({
+    kv.values.set("releases:v3", JSON.stringify({
       refreshedAt: Date.now(),
       releases: [cachedRelease()],
     }));
@@ -418,7 +418,7 @@ describe("Worker cache", () => {
   it("mirrors a limited number of missing assets and continues in the next run", async () => {
     const kv = new MemoryKv();
     const assets = Array.from({ length: 13 }, (_, index) => ({ ...asset, id: index + 1, name: `file-${index}.uf2` }));
-    kv.values.set("releases:v2", JSON.stringify({ refreshedAt: Date.now(), releases: [{ ...cachedRelease(), assets }] }));
+    kv.values.set("releases:v3", JSON.stringify({ refreshedAt: Date.now(), releases: [{ ...cachedRelease(), assets }] }));
     const kvPut = vi.spyOn(kv, "put");
     const fetcher = vi.fn(async () => new Response("firmware", { headers: { "Content-Length": "8" } }));
     vi.stubGlobal("fetch", fetcher);
@@ -450,7 +450,7 @@ describe("Worker cache", () => {
   it("continues with other assets and reports the failure when one copy fails", async () => {
     const kv = new MemoryKv();
     const assets = [{ ...asset, id: 1, name: "bad.uf2" }, { ...asset, id: 2, name: "good.uf2" }];
-    kv.values.set("releases:v2", JSON.stringify({ refreshedAt: Date.now(), releases: [{ ...cachedRelease(), assets }] }));
+    kv.values.set("releases:v3", JSON.stringify({ refreshedAt: Date.now(), releases: [{ ...cachedRelease(), assets }] }));
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("bad.uf2")
       ? new Response("down", { status: 503 })
@@ -467,7 +467,7 @@ describe("Release freshness", () => {
 
   async function manifestAt(age: number) {
     const kv = new MemoryKv();
-    kv.values.set("releases:v2", JSON.stringify({ refreshedAt: Date.now() - age, releases: [cachedRelease()] }));
+    kv.values.set("releases:v3", JSON.stringify({ refreshedAt: Date.now() - age, releases: [cachedRelease()] }));
     const fetcher = vi.fn(async () => new Response("down", { status: 503 }));
     vi.stubGlobal("fetch", fetcher);
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -493,7 +493,7 @@ describe("Release freshness", () => {
 
   it("keeps recent data fresh when a scheduled refresh fails", async () => {
     const kv = new MemoryKv();
-    kv.values.set("releases:v2", JSON.stringify({ refreshedAt: Date.now() - 2 * HOUR, releases: [cachedRelease()] }));
+    kv.values.set("releases:v3", JSON.stringify({ refreshedAt: Date.now() - 2 * HOUR, releases: [cachedRelease()] }));
     vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 503 })));
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(getReleases({ GITHUB_CACHE: kv } as never, true)).resolves.toMatchObject({ stale: false, source: "KV" });
@@ -517,7 +517,7 @@ describe("Release attestation mode", () => {
 
   it("treats older cache entries as signature-verified", async () => {
     const kv = new MemoryKv();
-    kv.values.set("releases:v2", JSON.stringify({ refreshedAt: Date.now(), releases: [cachedRelease()] }));
+    kv.values.set("releases:v3", JSON.stringify({ refreshedAt: Date.now(), releases: [cachedRelease()] }));
     const { value } = await getReleases({ GITHUB_CACHE: kv } as never);
     expect(value.releases[0].serverVerification).toBe("signature");
   });
@@ -559,7 +559,7 @@ describe("Public API CORS", () => {
       status: 307, headers: { Location: "https://assets.test/file" },
     }));
     const kv = new MemoryKv();
-    kv.values.set("releases:v2", JSON.stringify({ refreshedAt: Date.now(), releases: [cachedRelease()] }));
+    kv.values.set("releases:v3", JSON.stringify({ refreshedAt: Date.now(), releases: [cachedRelease()] }));
     const get = (path: string) => apiWorker.fetch(
       new Request(`https://flasher.test${path}`), { GITHUB_CACHE: kv } as never, context(),
     );
@@ -609,7 +609,7 @@ describe("Scheduled jobs", () => {
     const fetcher = vi.fn(async () => new Response("down", { status: 503 }));
     vi.stubGlobal("fetch", fetcher);
     const kv = new MemoryKv();
-    kv.values.set("releases:v2", JSON.stringify({ refreshedAt: Date.now(), releases: [] }));
+    kv.values.set("releases:v3", JSON.stringify({ refreshedAt: Date.now(), releases: [] }));
     const list = vi.fn(async () => ({ objects: [], truncated: false }));
     const prepare = vi.fn(() => {
       const statement = { bind: () => statement, all: async () => ({ results: [] }) };
