@@ -8,7 +8,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-ruzstd = "=0.9.0"
+ruzstd = "=0.9.1"
 tar = "=0.4.46"
 wasm-bindgen = "=0.2.127"
 
