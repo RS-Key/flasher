@@ -22,8 +22,12 @@ Requires Node.js 24.11 or newer.
 ```sh
 npm install
 npm run dev
-npm test
+npm run check
 ```
+
+Use `npm run check:source` to run ESLint, TypeScript and Vitest in parallel.
+`npm run check` then builds the site and verifies the exported pages.
+Use `npm test` for Vitest alone.
 
 See [Deployment](docs/deployment.md) for the Cloudflare setup.
 
