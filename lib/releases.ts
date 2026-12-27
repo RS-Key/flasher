@@ -221,6 +221,22 @@ export function recommendVariant(
 /** Release images for one product. They are not profiles, because other boards cannot use them. */
 export const PRODUCT_VARIANTS: readonly string[] = ["romu", "token2-pico"];
 
+export const BOARDS = [
+  { value: "2", label: "2 MB flash" },
+  { value: "4", label: "4 MB flash" },
+  { value: "16", label: "16 MB flash" },
+  { value: "display", label: "Waveshare Touch-LCD-2.8 V1 (CST328)" },
+];
+
+/** An ambiguous or unrecognized link must not silently select the 4 MB image. */
+export function boardFromSearch(search: string): string {
+  const values = new URLSearchParams(search).getAll("board");
+  if (!values.length) return "4";
+  const [board] = values;
+  if (values.length !== 1) return "";
+  return BOARDS.some((item) => item.value === board) || PRODUCT_VARIANTS.includes(board) ? board : "";
+}
+
 const PROFILES = new Set([
   "default", "pqc", "fips", "fips-pqc", "strong-pin", "strong-pin-pqc",
   "always-uv", "always-uv-pqc", "strict-up", "strict-up-pqc", "strict-config",

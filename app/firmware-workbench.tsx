@@ -9,6 +9,8 @@ import { readSecureBootOtpState } from "../lib/otp";
 import { flashUf2, hasWebUsb, requestPicobootDevice } from "../lib/picoboot";
 import { RS_KEY_RELEASES_URL } from "../lib/release-attestation";
 import {
+  BOARDS,
+  boardFromSearch,
   findOfficialAssetBySha256,
   firmwareProfiles,
   PRODUCT_VARIANTS,
@@ -40,13 +42,6 @@ import { flashReport, useOperation } from "./use-operation";
 import { useSecureBoot } from "./use-secure-boot";
 
 const MAX_LOCAL_UF2_SIZE = 32 * 1024 * 1024;
-
-const BOARDS = [
-  { value: "2", label: "2 MB flash" },
-  { value: "4", label: "4 MB flash" },
-  { value: "16", label: "16 MB flash" },
-  { value: "display", label: "Waveshare Touch-LCD-2.8" },
-];
 
 class SecureBootActive extends Error {}
 
@@ -122,21 +117,26 @@ export function FirmwareWorkbench({
   const { busy } = operation;
 
   useEffect(() => {
-    Promise.resolve().then(() => setWebUsb(hasWebUsb()));
-  }, []);
+    // Read the URL after hydration of the static export. Later changes belong to the user.
+    Promise.resolve().then(() => {
+      setWebUsb(hasWebUsb());
+      if (guided && page === "releases") setBoard(boardFromSearch(location.search));
+    });
+  }, [guided, page]);
 
   const profiles = useMemo(() => firmwareProfiles(assets), [assets]);
   // The other profiles exist only for boards with 4 MB.
   const effectiveProfile = board === "4" && profiles.includes(profile) ? profile : "default";
   // The selected board stays in the list when a different release has no firmware for it.
   const boards = [
+    ...(!board ? [{ value: "", label: "Select a board" }] : []),
     ...BOARDS,
     ...PRODUCT_VARIANTS
       .filter((item) => item === board || assets.some((asset) => asset.variant === item))
       .map((item) => ({ value: item, label: variantLabel(item) })),
     { value: "file", label: "Choose the file myself" },
   ];
-  const boardVariant = PRODUCT_VARIANTS.includes(board)
+  const boardVariant = !board || PRODUCT_VARIANTS.includes(board)
     ? board
     : recommendVariant(board === "display", board, effectiveProfile, assets.map((asset) => asset.variant));
   const effectiveFileVariant = assets.some((asset) => asset.variant === fileVariant)
@@ -290,6 +290,7 @@ export function FirmwareWorkbench({
           {guided && (
             <Select
               label="Board"
+              error={!board ? "Unknown board link. Select your board before continuing." : undefined}
               hint={/^\d+$/.test(board) ? "The product page of the board shows the flash size." : undefined}
               value={board}
               disabled={busy}
@@ -315,7 +316,7 @@ export function FirmwareWorkbench({
               onValueChange={setProfile}
             />
           )}
-          {!asset && assets.length > 0 && (
+          {board && !asset && assets.length > 0 && (
             <Notice tone="warning" title="No firmware for this board">Choose another release or another board.</Notice>
           )}
         </>

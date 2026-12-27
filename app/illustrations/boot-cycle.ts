@@ -14,7 +14,7 @@ function rise(from: number, to: number, value: number): number {
   return part * part * (3 - 2 * part);
 }
 
-/** How far BOOT is pushed at this time, from 0 to 1. The arrow touches the button at 22% and leaves it at 66%. */
+/** How far BOOT is pushed at this time, from 0 to 1. The arrow points at BOOT from 22% to 66%. */
 export function bootPress(time: number): number {
   const part = Math.max(0, time - start) % DURATION / DURATION;
   return rise(0.17, 0.22, part) - rise(0.66, 0.71, part);

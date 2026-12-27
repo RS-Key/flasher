@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type FirmwareAsset,
+  boardFromSearch,
   firmwareAssets,
   firmwareProfiles,
   findOfficialAssetBySha256,
@@ -10,6 +11,21 @@ import {
   variantLabel,
   releaseManifestFromGitHub,
 } from "../lib/releases";
+
+describe("board links", () => {
+  it("keeps the existing default without a board parameter", () => {
+    expect(boardFromSearch("")).toBe("4");
+    expect(boardFromSearch("?release=random")).toBe("4");
+  });
+
+  it.each(["2", "4", "16", "display", "romu", "token2-pico"])("preselects %s", (board) => {
+    expect(boardFromSearch("?board=" + board)).toBe(board);
+  });
+
+  it.each(["", "file", "display-v2", "unknown", "4&board=2"])("requires an explicit choice for '%s'", (board) => {
+    expect(boardFromSearch("?board=" + board)).toBe("");
+  });
+});
 
 describe("anti-rollback release marker", () => {
   it("recognizes a marker without metadata", () => {

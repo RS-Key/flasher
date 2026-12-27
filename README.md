@@ -9,6 +9,12 @@ Download, sign, and flash [RS-Key](https://github.com/TheMaxMur/RS-Key) firmware
 
 Flashing requires a desktop Chromium browser. Secure Boot and OTP changes can be permanent, so read the warnings in the app first.
 
+Use [a board link](https://flash.rskey.dev/?board=romu) to preselect a board on the release page.
+The `board` parameter accepts `2`, `4` or `16` for flash size in MB, `romu`, `token2-pico`,
+or `display` for the Waveshare Touch-LCD-2.8 V1 (CST328). V2 needs a
+[separate build](https://docs.rskey.dev/guides/display.html#building-and-flashing).
+The link only selects a board. Check the selection before connecting a device.
+
 ## Development
 
 Requires Node.js 24.11 or newer.

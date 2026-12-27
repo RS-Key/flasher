@@ -178,12 +178,12 @@ export function ConnectDrawing({ model, activity }: ConnectDrawingProps) {
           {model === "romu" ? (
             <g transform="translate(36 0)">
               <Romu />
-              {idle && <path className={styles.pressUp} d="M68 118V98m-8 8 8-8 8 8" />}
+              {idle && <path className={styles.pressUp} d="M68 118V101m-8 8 8-8 8 8" />}
             </g>
           ) : (
             <g transform="translate(6 0)">
               <Stick />
-              {idle && <path className={styles.press} d="M59 14v28m-8-8 8 8 8-8" />}
+              {idle && <path className={styles.press} d="M59 14v23m-8-8 8 8 8-8" />}
             </g>
           )}
         </g>
