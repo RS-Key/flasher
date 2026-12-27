@@ -6,7 +6,7 @@ import "./swagger.css";
 
 export function ApiDocumentation() {
   return (
-    <main className="swagger-docs" aria-label="RS-Key API documentation">
+    <main id="main-content" tabIndex={-1} className="swagger-docs" aria-label="RS-Key API documentation">
       <SwaggerUI
         url="/openapi.yml"
         deepLinking

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { Download, Usb } from "lucide-react";
 import { downloadVerifiedAsset, sha256Hex } from "../lib/assets";
 import { downloadFile } from "../lib/download";
@@ -34,7 +34,7 @@ import { Copyable, Details, Facts } from "./ui/data";
 import { Notice } from "./ui/feedback";
 import { FileUpload } from "./ui/file-upload";
 import { SiteFooter } from "./ui/site-footer";
-import { SiteHeader, type Page } from "./ui/site-header";
+import { Navigation, type Page } from "./ui/site-header";
 import { Tabs } from "./ui/tabs";
 import { flashReport, useOperation } from "./use-operation";
 import { useSecureBoot } from "./use-secure-boot";
@@ -51,7 +51,7 @@ const BOARDS = [
 class SecureBootActive extends Error {}
 
 export interface FirmwareWorkbenchProps {
-  page: Page;
+  page: Exclude<Page, "api">;
   title: ReactNode;
   description: string;
   remoteLabel: string;
@@ -108,6 +108,7 @@ export function FirmwareWorkbench({
   officialComparisonFailed = false,
   footerControls,
 }: FirmwareWorkbenchProps) {
+  const active = useContext(Navigation).page === page;
   const [source, setSource] = useState("remote");
   const [localFile, setLocalFile] = useState<File | null>(null);
   const [local, setLocal] = useState<{ asset: LocalFirmwareAsset; bytes: Uint8Array } | null>(null);
@@ -379,8 +380,7 @@ export function FirmwareWorkbench({
 
   return (
     <>
-      <SiteHeader page={page} />
-      <main id="main-content" tabIndex={-1}>
+      <main hidden={!active} id={active ? "main-content" : undefined} tabIndex={-1}>
         <div className="wrap tool">
           <div className="eyebrow">
             <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4a12 12 0 0 0-2 16M20 4a12 12 0 0 0-2 16" strokeWidth="5" /></svg>
@@ -406,7 +406,7 @@ export function FirmwareWorkbench({
           </Tabs>
         </div>
       </main>
-      <SiteFooter>{footerControls}</SiteFooter>
+      {active && <SiteFooter>{footerControls}</SiteFooter>}
     </>
   );
 }

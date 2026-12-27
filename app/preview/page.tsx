@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { socialMetadata } from "../social";
-import { PreviewFlasher } from "./preview-flasher";
+import { FlasherApp } from "../flasher-app";
 
 export const metadata: Metadata = {
   title: "Preview Builds",
@@ -14,5 +14,5 @@ export const metadata: Metadata = {
 };
 
 export default function PreviewPage() {
-  return <PreviewFlasher />;
+  return <FlasherApp initialPage="previews" />;
 }

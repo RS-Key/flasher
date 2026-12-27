@@ -1,16 +1,20 @@
 .swagger-docs {
-  min-height: 100vh;
-  overflow: auto;
-  background: #ffffff;
-  color: #3b4151;
-  color-scheme: light;
+  flex: 1;
+  background: var(--surface);
+  color: var(--text);
 }
 
-.swagger-docs .swagger-ui,
-.swagger-docs .swagger-ui :is(input, select, textarea, button) {
-  color-scheme: light;
+.swagger-docs .swagger-ui .wrapper {
+  width: min(88%, 1248px);
+  padding-inline: 0;
 }
 
-.swagger-docs .swagger-ui .scheme-container {
-  background: #ffffff;
+.swagger-docs .swagger-ui .info .title {
+  font-family: Geist, sans-serif;
+  letter-spacing: -.04em;
+}
+
+html.dark-mode .swagger-docs .swagger-ui,
+html.dark-mode .swagger-docs .swagger-ui .scheme-container {
+  background: var(--surface);
 }

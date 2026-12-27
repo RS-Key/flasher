@@ -3,32 +3,54 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { RS_KEY_REPOSITORY_URL } from "../../lib/release-attestation";
 import { ThemeToggle } from "./theme";
 
-export type Page = "releases" | "previews";
+export const LINKS = [
+  { label: "Releases", href: "/", page: "releases", title: "" },
+  { label: "Previews", href: "/preview", page: "previews", title: "Preview Builds" },
+  { label: "API", href: "/docs", page: "api", title: "API Docs" },
+] as const;
 
-const LINKS: ReadonlyArray<{ label: string; href: string; page?: Page }> = [
-  { label: "Releases", href: "/", page: "releases" },
-  { label: "Previews", href: "/preview", page: "previews" },
-  { label: "API", href: "/docs" },
-];
+export type Page = typeof LINKS[number]["page"];
+
+export const Navigation = createContext<{
+  page: Page;
+  navigate(event: MouseEvent<HTMLAnchorElement>, next: Page): void;
+}>({ page: "releases", navigate: () => {} });
 
 export function Wordmark() {
+  const { navigate } = useContext(Navigation);
   return (
-    <a className="wordmark" href={LINKS[0].href} aria-label="RS-Key Web Flasher">
+    <a className="wordmark" href={LINKS[0].href} onClick={(event) => navigate(event, "releases")} aria-label="RS-Key Web Flasher">
       {/* eslint-disable-next-line @next/next/no-img-element -- An SVG file does not need image optimization. */}
       <img src="/rs-key.svg" width="48" height="48" alt="" />RS-Key
     </a>
   );
 }
 
-export function SiteHeader({ page }: { page: Page }) {
+export function SiteHeader() {
+  const { page, navigate } = useContext(Navigation);
   const [open, setOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
+
+  const previous = useRef<HTMLAnchorElement | null>(null);
+  useLayoutEffect(() => {
+    const link = navigation.current?.querySelector<HTMLAnchorElement>("a[aria-current]");
+    if (!link) return;
+    const from = previous.current?.getBoundingClientRect();
+    previous.current = link;
+    if (!from?.width || !matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+    const to = link.getBoundingClientRect();
+    if (!to.width) return;
+    link.querySelector(".nav-line")?.animate([
+      { transform: `translateX(${from.left - to.left}px) scaleX(${from.width / to.width})` },
+      { transform: "none" },
+    ], { duration: 230, easing: "cubic-bezier(.22, .75, .25, 1)" });
+  }, [page]);
 
   useEffect(() => {
     if (!open) return;
@@ -43,7 +65,7 @@ export function SiteHeader({ page }: { page: Page }) {
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       setOpen(false);
-      menu.current?.focus();
+      menu.current?.focus({ preventScroll: true });
     }, { signal });
     return () => events.abort();
   }, [open]);
@@ -56,7 +78,18 @@ export function SiteHeader({ page }: { page: Page }) {
           <Wordmark />
           <nav id="navigation" ref={navigation} className={open ? "navigation open" : "navigation"} aria-label="Main">
             {LINKS.map((link) => (
-              <a key={link.href} href={link.href} aria-current={link.page === page ? "page" : undefined}>{link.label}</a>
+              <a
+                key={link.href}
+                href={link.href}
+                aria-current={link.page === page ? "page" : undefined}
+                onClick={(event) => {
+                  navigate(event, link.page);
+                  if (event.defaultPrevented) setOpen(false);
+                }}
+              >
+                {link.label}
+                {link.page === page && <span className="nav-line" aria-hidden="true" />}
+              </a>
             ))}
           </nav>
           <div className="utilities">

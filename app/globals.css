@@ -127,9 +127,9 @@ body {
 .navigation a { position: relative; min-height: 44px }
 .navigation a:hover, .site-footer a:not(.wordmark):hover { color: var(--action) }
 .navigation a[aria-current] { color: var(--action) }
-.navigation a[aria-current]::after {
-  content: "";
+.nav-line {
   position: absolute;
+  transform-origin: left;
   bottom: -20px;
   inset-inline: 0;
   height: 2px;
@@ -137,6 +137,19 @@ body {
 }
 .utilities { gap: 12px }
 .theme-toggle { justify-content: center; width: 40px; height: 40px; border-radius: 8px; color: var(--text) }
+/* The diagonal of the viewport is 141.42% of the reference radius for circle(). */
+::view-transition-old(root), ::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: reveal-theme 460ms cubic-bezier(.25, .65, .25, 1) both;
+}
+@keyframes reveal-theme {
+  from { clip-path: circle(0 at var(--theme-origin)) }
+  to { clip-path: circle(142% at var(--theme-origin)) }
+}
+
 .theme-toggle:hover { background: var(--control-hover); color: var(--ink) }
 [data-theme="light"] .sun, [data-theme="dark"] .moon { display: none }
 .menu { display: none }
@@ -390,7 +403,8 @@ html:has(:is(.dialog, .isaac)[open]) { overflow: hidden }
     border-block: 1px solid var(--line);
     box-shadow: 0 12px 18px var(--shadow);
   }
-  .navigation a[aria-current]::after { display: none }
+  .nav-line { display: none }
+  .navigation a[aria-current] { text-decoration: underline 2px; text-underline-offset: 7px }
   .navigation:not(.open) { display: none }
 }
 @media (max-width: 900px) {

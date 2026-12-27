@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { demoUrl } from "../../lib/demo";
 import { formatDateTime } from "../../lib/format";
 import type {
@@ -228,7 +228,13 @@ export function PreviewCatalog({
   );
 }
 
-export function PreviewFlasher() {
+interface PreviewFlasherProps {
+  queryString: string;
+  onQueryChange(search: string): void;
+}
+
+export function PreviewFlasher({ queryString, onQueryChange }: PreviewFlasherProps) {
+  const lastQuery = useRef<string | null>(null);
   const [draft, setDraft] = useState<Filters>(EMPTY_FILTERS);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [items, setItems] = useState<PreviewBuildSummary[]>([]);
@@ -249,8 +255,9 @@ export function PreviewFlasher() {
     else if (nextFilters.pr) query.set("pr", nextFilters.pr);
     if (nextFilters.branch) query.set("branch", nextFilters.branch);
     if (commit) query.set("commit", commit);
-    window.history.replaceState(null, "", `/preview${query.size ? `?${query}` : ""}`);
-  }, []);
+    lastQuery.current = query.size ? `?${query}` : "";
+    onQueryChange(lastQuery.current);
+  }, [onQueryChange]);
 
   const loadHistory = useCallback(async (build: PreviewBuildSummary, cursor?: string) => {
     const pullRequest = build.pullRequests[0];
@@ -303,8 +310,8 @@ export function PreviewFlasher() {
     }
   }, [selectBuild]);
 
-  useEffect(() => {
-    const query = new URLSearchParams(location.search);
+  const restoreFilters = useEffectEvent((search: string) => {
+    const query = new URLSearchParams(search);
     const initial: Filters = {
       q: query.get("q") || "",
       kind: (["all", "pr", "main"].includes(query.get("kind") || "") ? query.get("kind") : "all") as PreviewKind,
@@ -317,9 +324,14 @@ export function PreviewFlasher() {
       setFilters(initial);
       void loadBuilds(initial, undefined, commit);
     });
-    // The initial URL is read once. Later URL changes are made by this page.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // The initial URL is read once. Later changes are made by this page.
+  });
+
+  useEffect(() => {
+    // Searches initiated by this form have already started loading.
+    if (lastQuery.current === queryString) return;
+    lastQuery.current = queryString;
+    restoreFilters(queryString);
+  }, [queryString]);
 
   function search(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { socialMetadata } from "../social";
-import { ApiDocumentation } from "./swagger";
+import { FlasherApp } from "../flasher-app";
 
 export const metadata: Metadata = {
   title: "API Docs",
@@ -14,5 +14,5 @@ export const metadata: Metadata = {
 };
 
 export default function DocsPage() {
-  return <ApiDocumentation />;
+  return <FlasherApp initialPage="api" />;
 }
