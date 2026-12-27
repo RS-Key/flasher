@@ -21,6 +21,27 @@ npm test
 
 See [Deployment](docs/deployment.md) for the Cloudflare setup.
 
+## Pre-commit checks
+
+Install [Betterleaks 2.0.3](https://github.com/betterleaks/betterleaks/releases/tag/v2.0.3)
+on your PATH and enable the [hook](.githooks/pre-commit) once per clone.
+
+```sh
+git config --local core.hooksPath .githooks
+git hook run pre-commit
+```
+
+The hook scans the staged snapshot for secrets, redacts findings and
+checks the diff for whitespace errors. Unstaged edits stay out of the checks.
+
+Run `npm ci` first. The hook runs ESLint, TypeScript and Vitest.
+Changes to `wasm/preview-archive/` also run Clippy and Rust unit tests.
+Install the pinned Rust toolchain with Clippy and fetch the archive
+dependencies once with
+`cargo fetch --locked --manifest-path wasm/preview-archive/Cargo.toml`.
+The scanner ignores only the exact fingerprint of the PEM formatting
+template.
+
 ## License
 
 [AGPL-3.0-only](LICENSE). Copyright © 2026 cofob (Egor Ternovoi) and RS-Key contributors.
