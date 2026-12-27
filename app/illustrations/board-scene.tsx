@@ -36,5 +36,5 @@ export function BoardScene({ model, activity = "idle" }: BoardSceneProps) {
   useEffect(() => renderer.current?.setActivity(activity), [activity, failed]);
 
   if (failed) return <BoardDrawing model={model} />;
-  return <div ref={host} className={styles.scene} aria-hidden="true" />;
+  return <div ref={host} className={styles.scene} data-model={model} aria-hidden="true" />;
 }

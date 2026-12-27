@@ -184,9 +184,18 @@ export function createBoardRenderer(host: HTMLElement, onLost: () => void): Boar
     if (visible && !frame) frame = requestAnimationFrame(draw);
   }
 
+  // Project the long axis of the stick onto the screen. The target allows for the idle sway.
+  function alignTouchTarget(): void {
+    if (model !== "stick" || !mesh) return;
+    const yaw = mesh.yaw + turned.yaw;
+    const angle = Math.atan2(-Math.sin(yaw) * Math.sin(REST_PITCH + turned.pitch), Math.cos(yaw));
+    host.style.setProperty("--stick-angle", `${angle}rad`);
+  }
+
   function rebuild(): void {
     colors = readColors(host);
     mesh = buildBoard(model, colors.accent);
+    alignTouchTarget();
     gl?.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
     request();
   }
@@ -216,21 +225,26 @@ export function createBoardRenderer(host: HTMLElement, onLost: () => void): Boar
   }, { rootMargin: "200px" });
   const theme = new MutationObserver(rebuild);
 
-  canvas.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) return;
+  host.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !event.isPrimary) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    canvas.setPointerCapture(event.pointerId);
+    host.setPointerCapture(event.pointerId);
   }, { signal });
-  canvas.addEventListener("pointermove", (event) => {
+  host.addEventListener("pointermove", (event) => {
     if (drag?.id !== event.pointerId) return;
     turned.yaw += (event.clientX - drag.x) * 0.012;
     turned.pitch = Math.max(-2.2, Math.min(0.6, turned.pitch + (event.clientY - drag.y) * 0.01));
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
     request();
   }, { signal });
-  const release = () => { drag = null; };
-  canvas.addEventListener("pointerup", release, { signal });
-  canvas.addEventListener("pointercancel", release, { signal });
+  const release = (event: PointerEvent) => {
+    if (drag?.id !== event.pointerId) return;
+    drag = null;
+    alignTouchTarget();
+  };
+  host.addEventListener("pointerup", release, { signal });
+  host.addEventListener("pointercancel", release, { signal });
+  host.addEventListener("lostpointercapture", release, { signal });
   canvas.addEventListener("webglcontextlost", onLost, { signal });
   reducedMotion.addEventListener("change", request, { signal });
 
