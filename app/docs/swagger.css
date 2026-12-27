@@ -14,6 +14,8 @@
   letter-spacing: -.04em;
 }
 
+/* Swagger styles html.dark-mode even after navigating away from the API. */
+:root.dark-mode,
 html.dark-mode .swagger-docs .swagger-ui,
 html.dark-mode .swagger-docs .swagger-ui .scheme-container {
   background: var(--surface);
