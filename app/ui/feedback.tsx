@@ -1,3 +1,4 @@
+import { CircleCheck, CircleX, Info, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
 interface NoticeProps {
@@ -7,9 +8,13 @@ interface NoticeProps {
   children?: ReactNode;
 }
 
+const noticeIcons = { info: Info, success: CircleCheck, warning: TriangleAlert, danger: CircleX };
+
 export function Notice({ tone, title, className = "", children }: NoticeProps) {
+  const Icon = noticeIcons[tone];
   return (
     <div className={`notice ${tone} ${className}`.trim()} role={tone === "danger" ? "alert" : "status"}>
+      <Icon aria-hidden="true" className="notice-icon" />
       {title && <strong>{title}</strong>}
       {children}
     </div>

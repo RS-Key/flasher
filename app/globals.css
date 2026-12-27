@@ -35,8 +35,8 @@
   --line: #dce4ed;
   --paper: #f8fbff;
   --success: #13734c;
-  --warn: #905100;
-  --danger: #b3322a;
+  --warn: #946000;
+  --danger: #c51636;
   /* The logo and the 3D board keep this color in both themes. */
   --brand: #0079fa;
   --mono: "Geist Mono", ui-monospace, monospace;
@@ -290,18 +290,76 @@ fieldset { border: 0; padding: 0; min-width: 0 }
 .input[aria-invalid="true"] { border-color: var(--danger) }
 textarea.input { font: 13px / 1.6 var(--mono); resize: vertical; field-sizing: content; min-height: 88px; max-height: 220px }
 .select { position: relative }
-.select select { appearance: none; padding-right: 36px; text-overflow: ellipsis }
+.select select {
+  appearance: none;
+  padding-right: 40px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.select select:disabled { cursor: default }
 .select::after {
   content: "";
   position: absolute;
+  pointer-events: none;
+  top: 50%;
   right: 16px;
-  top: calc(50% - 6px);
   width: 7px;
   height: 7px;
   border: solid var(--muted);
   border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
-  pointer-events: none;
+  transform: translateY(-70%) rotate(45deg);
+}
+.select:has(:open)::after { transform: translateY(-30%) rotate(225deg) }
+.select select:enabled:open { border-color: var(--action) }
+
+/* Keep the system menu where the browser cannot style the picker. */
+@supports (appearance: base-select) {
+  select:not([multiple]), select:not([multiple])::picker(select) { appearance: base-select }
+  .select select::picker-icon { display: none }
+  select:not([multiple]) option::checkmark { display: none }
+  select:not([multiple])::picker(select) {
+    box-sizing: border-box;
+    width: anchor-size(width);
+    max-height: min(45dvh, 300px);
+    margin-block: 6px;
+    padding: 5px;
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    color: var(--ink);
+    background: var(--control);
+    box-shadow: 0 8px 26px var(--shadow);
+    overscroll-behavior: contain;
+  }
+  select:not([multiple]) option {
+    position: relative;
+    min-height: 40px;
+    padding: 8px 36px 8px 10px;
+    border-radius: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  select:not([multiple]) option:hover, select:not([multiple]) option:focus { background: var(--control-hover) }
+  select:not([multiple]) option:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px }
+  select:not([multiple]) option:checked {
+    color: var(--action);
+    background: color-mix(in srgb, var(--action) 8%, var(--control));
+    font-weight: 550;
+  }
+  select:not([multiple]) option:checked::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 7px);
+    right: 15px;
+    width: 5px;
+    height: 10px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  @media (pointer: coarse) {
+    select:not([multiple]) option { min-height: 44px }
+  }
 }
 .tick { display: flex; gap: 9px; align-items: start; font-size: 14px; font-weight: 450; cursor: pointer; width: fit-content }
 .tick input { width: 17px; height: 17px; flex: none; margin: 2px 0 0; accent-color: var(--action); cursor: inherit }
@@ -332,6 +390,25 @@ textarea.input { font: 13px / 1.6 var(--mono); resize: vertical; field-sizing: c
 .notice.danger { --tone: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--edge)) }
 .notice.info { --tone: var(--action) }
 .notice p + p { margin-top: 6px }
+.notice .notice-icon { display: none }
+:root[data-theme="light"] .notice {
+  background: color-mix(in srgb, var(--tone) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--tone) 28%, var(--surface));
+  color: var(--ink);
+}
+:root[data-theme="light"] .notice.warning { background: #fff7dd; border-color: #e8c76c }
+:root[data-theme="light"] .notice:not(.banner) { padding-left: 46px }
+:root[data-theme="light"] .notice .notice-icon {
+  display: block;
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 20px;
+  height: 20px;
+  color: var(--tone);
+}
+:root[data-theme="light"] .notice strong { font-weight: 620 }
+:root[data-theme="light"] .notice .link { color: var(--hover) }
 .banner { border-width: 0 0 1px; border-radius: 0 }
 .banner .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px }
 .status { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 510; color: var(--tone, var(--muted)) }

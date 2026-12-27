@@ -20,3 +20,34 @@ html.dark-mode .swagger-docs .swagger-ui,
 html.dark-mode .swagger-docs .swagger-ui .scheme-container {
   background: var(--surface);
 }
+
+.swagger-docs .swagger-ui select:not([multiple], .invalid) {
+  min-height: 40px;
+  font: 15px/1.5 Geist, sans-serif;
+  color: var(--ink);
+  background-color: var(--control);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.swagger-docs .swagger-ui select:not([multiple]):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+@supports (appearance: base-select) {
+  .swagger-docs .swagger-ui select:not([multiple]) {
+    appearance: base-select;
+    background-image: none;
+    padding: 8px 14px;
+  }
+  .swagger-docs .swagger-ui select::picker-icon {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-inline-start: 14px;
+    border: solid var(--muted);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-20%) rotate(45deg);
+  }
+  .swagger-docs .swagger-ui select:open::picker-icon { transform: translateY(20%) rotate(225deg) }
+}
