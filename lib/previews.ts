@@ -1,6 +1,17 @@
 export const PREVIEW_VARIANTS = [
   "default",
   "pqc",
+  "fips-pqc",
+  "display",
+  "2mb",
+  "16mb",
+  "romu",
+  "token2-pico",
+] as const;
+
+export const LEGACY_PREVIEW_VARIANTS = [
+  "default",
+  "pqc",
   "fips",
   "fips-pqc",
   "strong-pin",
@@ -21,7 +32,19 @@ export const PREVIEW_VARIANTS = [
   "strict-config",
 ] as const;
 
-export type PreviewVariant = typeof PREVIEW_VARIANTS[number];
+const previewSets = [PREVIEW_VARIANTS, LEGACY_PREVIEW_VARIANTS] as const;
+export type PreviewVariant = typeof previewSets[number][number];
+
+export function isPreviewFilename(filename: string): boolean {
+  return previewSets.some((variants) => variants.some((variant) => previewAssetFilename(variant) === filename));
+}
+
+export function completePreview(filenames: string[]): boolean {
+  const names = new Set(filenames);
+  return names.size === filenames.length && previewSets.some((variants) =>
+    names.size === variants.length && variants.every((variant) => names.has(previewAssetFilename(variant))),
+  );
+}
 export type PreviewKind = "all" | "pr" | "main";
 
 export interface PreviewPullRequest {
@@ -55,7 +78,7 @@ export interface PreviewUploadMetadata {
   assets: PreviewAssetMetadata[];
 }
 
-/** Upload of one complete tar.zst archive instead of 20 separate files. */
+/** Upload of one complete tar.zst archive instead of separate files. */
 export interface PreviewArchiveUploadMetadata extends Omit<PreviewUploadMetadata, "schemaVersion"> {
   schemaVersion: 2;
   archive: { size: number; sha256: string };

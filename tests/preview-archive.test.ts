@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
+import { zstdCompressSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { extractPreviewArchive, extractPreviewTarMember } from "../lib/preview-archive";
-import { PREVIEW_VARIANTS, previewAssetFilename } from "../lib/previews";
+import { LEGACY_PREVIEW_VARIANTS, PREVIEW_VARIANTS, previewAssetFilename } from "../lib/previews";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -32,7 +33,7 @@ function tarHeader(name: string, size: number): Uint8Array {
   return header;
 }
 
-function tarArchive(changeName?: (name: string, index: number) => string): {
+function tarArchive(changeName?: (name: string, index: number) => string, variants: readonly string[] = PREVIEW_VARIANTS): {
   bytes: Uint8Array;
   contents: Map<string, Uint8Array>;
   contentSize: number;
@@ -40,7 +41,7 @@ function tarArchive(changeName?: (name: string, index: number) => string): {
   const parts: Uint8Array[] = [];
   const contents = new Map<string, Uint8Array>();
   let contentSize = 0;
-  PREVIEW_VARIANTS.forEach((variant, index) => {
+  variants.forEach((variant, index) => {
     const expectedName = previewAssetFilename(variant);
     const name = changeName?.(expectedName, index) || expectedName;
     const content = new Uint8Array(513 + index).fill(index);
@@ -76,7 +77,7 @@ function chunked(bytes: Uint8Array): ReadableStream<Uint8Array> {
 
 describe("preview TAR extraction", () => {
   it("extracts one firmware and validates all 20 members", async () => {
-    const archive = tarArchive();
+    const archive = tarArchive(undefined, LEGACY_PREVIEW_VARIANTS);
     const name = "firmware-always-uv-pqc.uf2";
     const expected = archive.contents.get(name)!;
     const progress: number[] = [];
@@ -91,6 +92,17 @@ describe("preview TAR extraction", () => {
 
     expect(result).toEqual(expected);
     expect(progress.at(-1)).toBe(1);
+  });
+
+  it("reads Token2 Pico from eight files and rejects mixed sets of the same size", async () => {
+    const archive = tarArchive();
+    const name = "firmware-token2-pico.uf2";
+    const expected = archive.contents.get(name)!;
+    expect(await extractPreviewTarMember(chunked(archive.bytes), name, expected.length, archive.contentSize))
+      .toEqual(expected);
+    const mixed = tarArchive((entry, index) => index === 7 ? "firmware-fips.uf2" : entry);
+    await expect(extractPreviewTarMember(chunked(mixed.bytes), "firmware-default.uf2", 513, mixed.contentSize))
+      .rejects.toThrow("incomplete");
   });
 
   it("rejects an invalid header checksum", async () => {
@@ -113,7 +125,7 @@ describe("preview TAR extraction", () => {
       unsafe.contentSize,
     )).rejects.toThrow("unsafe file name");
 
-    const duplicate = tarArchive((name, index) => index === 19 ? "firmware-default.uf2" : name);
+    const duplicate = tarArchive((name, index) => index === 7 ? "firmware-default.uf2" : name);
     await expect(extractPreviewTarMember(
       chunked(duplicate.bytes),
       "firmware-default.uf2",
@@ -156,6 +168,19 @@ describe("preview TAR extraction", () => {
     }, "firmware-default.uf2", 512, undefined, true);
 
     expect(result).toEqual(new Uint8Array(512));
+    const current = tarArchive();
+    const packed = zstdCompressSync(current.bytes);
+    const token = "firmware-token2-pico.uf2";
+    const bytes = current.contents.get(token)!;
+    expect(await extractPreviewArchive(packed, {
+      format: "tar.zst",
+      filename: "preview-124-1.tar.zst",
+      size: packed.byteLength,
+      uncompressedSize: current.contentSize,
+      sha256: "0".repeat(64),
+      archivedAt: "2026-09-01T00:00:00.000Z",
+      downloadUrl: "/api/preview-archives/124%3A1",
+    }, token, bytes.length, undefined, true)).toEqual(bytes);
     expect(fetchWasm).toHaveBeenCalledOnce();
     const wasmUrl = fetchWasm.mock.calls[0][0];
     expect(typeof wasmUrl).toBe("string");

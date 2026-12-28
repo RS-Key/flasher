@@ -122,8 +122,8 @@ describe("preview archive upload", () => {
     const sha256 = await hexDigest(archive);
     await expect(finished.json()).resolves.toMatchObject({
       id: "123:2",
-      assetCount: 20,
-      storage: { format: "tar.zst", size: archive.byteLength, uncompressedSize: 20 * 512, sha256 },
+      assetCount: 8,
+      storage: { format: "tar.zst", size: archive.byteLength, uncompressedSize: 8 * 512, sha256 },
     });
     expect([...objects.keys()]).toEqual([`previews/123/2/${sha256}-previews.tar.zst`]);
     expect((await read("/api/preview-archives/123%3A2")).headers.get("Location"))
@@ -159,8 +159,8 @@ describe("preview archive upload", () => {
     }), env))!;
     const response = await send();
     expect(response.status).toBe(201);
-    await expect(response.json()).resolves.toMatchObject({ assetCount: 20, storage: { format: "individual" } });
-    expect(objects.size).toBe(20);
+    await expect(response.json()).resolves.toMatchObject({ assetCount: 8, storage: { format: "individual" } });
+    expect(objects.size).toBe(8);
     expect((await send()).status).toBe(200);
     expect((await put(archive)).status).toBe(200);
   });

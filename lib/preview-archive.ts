@@ -1,10 +1,9 @@
-import { PREVIEW_VARIANTS, previewAssetFilename, type PreviewArchiveStorage } from "./previews";
+import { completePreview, isPreviewFilename, type PreviewArchiveStorage } from "./previews";
 import previewArchiveWasmUrl from "./wasm/generated/preview_archive_bg.wasm?url";
 
 const TAR_BLOCK_SIZE = 512;
 const MAX_ARCHIVE_OUTPUT_SIZE = 100 * 1024 * 1024;
 const MAX_MEMBER_SIZE = 32 * 1024 * 1024;
-const EXPECTED_NAMES = new Set(PREVIEW_VARIANTS.map(previewAssetFilename));
 
 function append(left: Uint8Array, right: Uint8Array): Uint8Array {
   const result = new Uint8Array(left.byteLength + right.byteLength);
@@ -42,7 +41,7 @@ function parseHeader(header: Uint8Array): { name: string; size: number } | null 
   const path = prefix ? `${prefix}/${name}` : name;
   const type = header[156];
   if (type !== 0 && type !== 0x30) throw new Error("The TAR archive contains a non-file entry.");
-  if (!EXPECTED_NAMES.has(path)) throw new Error("The TAR archive contains an unsafe file name.");
+  if (!isPreviewFilename(path)) throw new Error("The TAR archive contains an unsafe file name.");
   const size = tarNumber(header.subarray(124, 136));
   if (size > MAX_MEMBER_SIZE) throw new Error("A TAR member is too large.");
   return { name: path, size };
@@ -55,7 +54,7 @@ export async function extractPreviewTarMember(
   expectedUncompressedSize: number,
   onProgress: (value: number) => void = () => {},
 ): Promise<Uint8Array> {
-  if (!EXPECTED_NAMES.has(memberName) || expectedSize <= 0 || expectedSize > MAX_MEMBER_SIZE ||
+  if (!isPreviewFilename(memberName) || expectedSize <= 0 || expectedSize > MAX_MEMBER_SIZE ||
       expectedUncompressedSize <= 0 || expectedUncompressedSize > MAX_ARCHIVE_OUTPUT_SIZE) {
     throw new Error("The preview archive metadata is invalid.");
   }
@@ -128,7 +127,7 @@ export async function extractPreviewTarMember(
   }
 
   if (!ended || current || pending.byteLength || contentBytes !== expectedUncompressedSize ||
-      names.size !== EXPECTED_NAMES.size || [...EXPECTED_NAMES].some((name) => !names.has(name)) ||
+      !completePreview([...names]) ||
       selectedOffset !== expectedSize) {
     throw new Error("The TAR archive is incomplete.");
   }

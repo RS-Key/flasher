@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { assetUrl } from "../lib/assets";
-import { PREVIEW_VARIANTS, previewAssetFilename, type PreviewUploadMetadata } from "../lib/previews";
+import { LEGACY_PREVIEW_VARIANTS, previewAssetFilename, type PreviewUploadMetadata } from "../lib/previews";
 import { type GitHubOidcTrust, verifyGitHubOidcToken } from "../worker/github-oidc";
 import {
   cleanupArchivedPreview,
@@ -76,7 +76,7 @@ function metadata(): PreviewUploadMetadata {
       url: "https://github.com/RS-Key/RS-Key/pull/16",
       baseBranch: "main",
     }],
-    assets: PREVIEW_VARIANTS.map((variant) => ({
+    assets: LEGACY_PREVIEW_VARIANTS.map((variant) => ({
       variant,
       filename: previewAssetFilename(variant),
       size: 512,
@@ -86,6 +86,21 @@ function metadata(): PreviewUploadMetadata {
 }
 
 describe("preview upload contract", () => {
+  it("accepts exactly the eight current preview images", () => {
+    const variants = ["default", "pqc", "fips-pqc", "display", "2mb", "16mb", "romu", "token2-pico"];
+    const assets = variants.map((variant) => ({
+      variant, filename: previewAssetFilename(variant), size: 512, sha256: "b".repeat(64),
+    }));
+    expect(parsePreviewMetadata({ ...metadata(), assets }).assets).toEqual(
+      [...assets].sort((a, b) => a.variant.localeCompare(b.variant)),
+    );
+    const mixed = { variant: "fips", filename: "firmware-fips.uf2", size: 512, sha256: "b".repeat(64) };
+    for (const extra of [mixed, assets[0]]) {
+      expect(() => parsePreviewMetadata({ ...metadata(), assets: [...assets.slice(0, -1), extra] }))
+        .toThrow("complete set");
+    }
+  });
+
   it("accepts all 20 safe variants and keeps CI run metadata", () => {
     const parsed = parsePreviewMetadata(metadata());
     expect(parsed.assets).toHaveLength(20);

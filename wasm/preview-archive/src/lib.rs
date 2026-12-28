@@ -5,7 +5,17 @@ use wasm_bindgen::prelude::*;
 const MAX_OUTPUT_SIZE: u64 = 100 * 1024 * 1024;
 const MAX_MEMBER_SIZE: u64 = 32 * 1024 * 1024;
 
-const EXPECTED_NAMES: [&str; 20] = [
+const EXPECTED_NAMES: [&str; 8] = [
+    "firmware-default.uf2",
+    "firmware-pqc.uf2",
+    "firmware-fips-pqc.uf2",
+    "firmware-display.uf2",
+    "firmware-2mb.uf2",
+    "firmware-16mb.uf2",
+    "firmware-romu.uf2",
+    "firmware-token2-pico.uf2",
+];
+const LEGACY_NAMES: [&str; 20] = [
     "firmware-default.uf2",
     "firmware-pqc.uf2",
     "firmware-fips.uf2",
@@ -27,6 +37,12 @@ const EXPECTED_NAMES: [&str; 20] = [
     "firmware-board-abrobot-16m.uf2",
     "firmware-strict-config.uf2",
 ];
+
+const PREVIEW_SETS: [&[&str]; 2] = [&EXPECTED_NAMES, &LEGACY_NAMES];
+
+fn is_preview_name(name: &str) -> bool {
+    PREVIEW_SETS.iter().any(|set| set.contains(&name))
+}
 
 struct LimitedReader<R> {
     inner: R,
@@ -51,7 +67,7 @@ fn extract(
     expected_size: u64,
     expected_uncompressed_size: u64,
 ) -> Result<Vec<u8>, String> {
-    if !EXPECTED_NAMES.contains(&member_name)
+    if !is_preview_name(member_name)
         || expected_size == 0
         || expected_size > MAX_MEMBER_SIZE
         || expected_uncompressed_size == 0
@@ -89,7 +105,7 @@ fn extract(
             .to_str()
             .ok_or_else(|| "The TAR archive has a non-UTF-8 file name.".to_string())?
             .to_string();
-        if !EXPECTED_NAMES.contains(&name.as_str()) {
+        if !is_preview_name(&name) {
             return Err("The TAR archive contains an unsafe file name.".into());
         }
         if !names.insert(name.clone()) {
@@ -121,8 +137,9 @@ fn extract(
     }
 
     if content_size != expected_uncompressed_size
-        || names.len() != EXPECTED_NAMES.len()
-        || EXPECTED_NAMES.iter().any(|name| !names.contains(*name))
+        || !PREVIEW_SETS.iter().any(|set| {
+            names.len() == set.len() && set.iter().all(|name| names.contains(*name))
+        })
     {
         return Err("The TAR archive is incomplete.".into());
     }
@@ -149,10 +166,10 @@ pub fn extract_preview_member(
 mod tests {
     use super::*;
 
-    fn test_archive() -> (Vec<u8>, u64) {
+    fn test_archive(files: &[&str]) -> (Vec<u8>, u64) {
         let mut builder = tar::Builder::new(Vec::new());
         let mut content_size = 0;
-        for (index, name) in EXPECTED_NAMES.iter().enumerate() {
+        for (index, name) in files.iter().enumerate() {
             let data = vec![index as u8; 512 + index];
             content_size += data.len() as u64;
             let mut header = tar::Header::new_ustar();
@@ -187,14 +204,27 @@ mod tests {
 
     #[test]
     fn extracts_one_member_and_validates_the_complete_archive() {
-        let (archive, content_size) = test_archive();
+        let (archive, content_size) = test_archive(&EXPECTED_NAMES);
         let result = extract(&archive, EXPECTED_NAMES[7], 519, content_size).unwrap();
         assert_eq!(result, vec![7; 519]);
     }
 
     #[test]
+    fn legacy_sets_still_load_but_mixed_sets_fail() {
+        let (archive, size) = test_archive(&LEGACY_NAMES);
+        assert!(extract(&archive, LEGACY_NAMES[0], 512, size).is_ok());
+        let mut mixed = EXPECTED_NAMES;
+        mixed[7] = "firmware-fips.uf2";
+        let (archive, size) = test_archive(&mixed);
+        assert_eq!(
+            extract(&archive, mixed[0], 512, size).unwrap_err(),
+            "The TAR archive is incomplete."
+        );
+    }
+
+    #[test]
     fn rejects_wrong_content_metadata() {
-        let (archive, content_size) = test_archive();
+        let (archive, content_size) = test_archive(&EXPECTED_NAMES);
         let result = extract(&archive, EXPECTED_NAMES[0], 512, content_size - 1);
         assert_eq!(result.unwrap_err(), "The TAR content is larger than its metadata.");
     }

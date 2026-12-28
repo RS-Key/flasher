@@ -1,6 +1,7 @@
 import { RS_KEY_REPOSITORY } from "../lib/repository";
 import {
-  PREVIEW_VARIANTS,
+  completePreview,
+  isPreviewFilename,
   previewAssetFilename,
   type PreviewAsset,
   type PreviewArchiveStorage,
@@ -165,9 +166,9 @@ export function parsePreviewMetadata(value: unknown): PreviewUploadMetadata {
   if (new Set(pullRequests.map((item) => item.number)).size !== pullRequests.length) {
     throw new Error("Duplicate pull request metadata.");
   }
-  const expected = new Set<string>(PREVIEW_VARIANTS);
   const assets = value.assets.map((asset) => {
-    if (!isRecord(asset) || typeof asset.variant !== "string" || !expected.has(asset.variant) ||
+    if (!isRecord(asset) || typeof asset.variant !== "string" || typeof asset.filename !== "string" ||
+        !isPreviewFilename(asset.filename) ||
         asset.filename !== previewAssetFilename(asset.variant) || !Number.isSafeInteger(asset.size) ||
         Number(asset.size) < 512 || Number(asset.size) > MAX_ASSET_SIZE ||
         typeof asset.sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(asset.sha256)) {
@@ -180,8 +181,8 @@ export function parsePreviewMetadata(value: unknown): PreviewUploadMetadata {
       sha256: asset.sha256.toLowerCase(),
     };
   });
-  if (assets.length !== PREVIEW_VARIANTS.length || new Set(assets.map((asset) => asset.variant)).size !== PREVIEW_VARIANTS.length) {
-    throw new Error("The upload must contain the complete set of 20 safe variants.");
+  if (!completePreview(assets.map((asset) => asset.filename))) {
+    throw new Error("The upload must contain a complete set of 8 or 20 safe variants.");
   }
   const uploadSize = assets.reduce((sum, asset) => sum + asset.size, 0);
   if (uploadSize > MAX_UPLOAD_SIZE) throw new Error("The preview upload is too large.");

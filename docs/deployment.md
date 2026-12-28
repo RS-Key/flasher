@@ -49,7 +49,12 @@ The first API deployment deletes the `PreviewArchiver` Durable Object class. You
 
 The RS-Key publisher sends one `tar.zst` archive for each build. The API stores it and does not decompress it. The browser verifies the SHA-256 of each file.
 
-The API also accepts the earlier upload with 20 separate files, but this upload can exceed the CPU limit of Workers Free. On Workers Paid, the optional archiver Worker compresses these builds in a Cloudflare Container and removes the separate files after 24 hours:
+Deploy the API and frontend before switching the CI publisher. Current previews
+contain eight images (`default`, `pqc`, `fips-pqc`, `display`, `2mb`, `16mb`, `romu`
+and `token2-pico`). The API and both archive readers also accept the previous
+complete set of 20 images. Mixed and incomplete sets are rejected.
+
+The API also accepts the earlier upload with separate files, but this upload can exceed the CPU limit of Workers Free. On Workers Paid, the optional archiver Worker compresses these builds in a Cloudflare Container and removes the separate files after 24 hours:
 
 ```sh
 wrangler queues create rs-key-preview-tasks-dlq

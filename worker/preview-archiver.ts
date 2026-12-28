@@ -1,5 +1,5 @@
 import { Container } from "@cloudflare/containers";
-import { PREVIEW_VARIANTS, previewAssetFilename } from "../lib/previews";
+import { completePreview } from "../lib/previews";
 import { previewArchiveStorageKey } from "./previews";
 
 const LEGACY_GRACE_SECONDS = 24 * 60 * 60;
@@ -69,10 +69,8 @@ export class PreviewArchiver extends Container<PreviewArchiverEnv> {
       "SELECT filename, size, sha256, r2_key FROM preview_assets WHERE build_id = ? ORDER BY filename",
     ).bind(buildId).all<AssetRow>();
     const assets = rows.results;
-    const expectedNames = new Set(PREVIEW_VARIANTS.map(previewAssetFilename));
-    if (assets.length !== PREVIEW_VARIANTS.length ||
-        assets.some((asset) => !expectedNames.has(asset.filename) || !asset.r2_key)) {
-      throw new Error("The preview build does not have 20 individual assets.");
+    if (!completePreview(assets.map((asset) => asset.filename)) || assets.some((asset) => !asset.r2_key)) {
+      throw new Error("The preview build does not have a complete set of individual assets.");
     }
 
     await this.start({ enableInternet: false, entrypoint: this.entrypoint });

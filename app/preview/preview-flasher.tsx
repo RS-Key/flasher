@@ -3,11 +3,13 @@
 import { type FormEvent, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { demoUrl } from "../../lib/demo";
 import { formatDateTime } from "../../lib/format";
-import type {
-  PreviewBuild,
-  PreviewBuildSummary,
-  PreviewKind,
-  PreviewListResponse,
+import {
+  completePreview,
+  previewAssetFilename,
+  type PreviewBuild,
+  type PreviewBuildSummary,
+  type PreviewKind,
+  type PreviewListResponse,
 } from "../../lib/previews";
 import type { FirmwareAsset, PreviewFirmwareAsset } from "../../lib/releases";
 import { FirmwareWorkbench } from "../firmware-workbench";
@@ -363,7 +365,9 @@ export function PreviewFlasher({ queryString, onQueryChange }: PreviewFlasherPro
       description="Flash firmware from pull requests and the main branch."
       remoteLabel="Preview build"
       assets={assets}
-      remoteTrusted={Boolean(selected && selected.assets.length === 20)}
+      remoteTrusted={Boolean(selected &&
+        selected.assets.every((asset) => asset.filename === previewAssetFilename(asset.variant)) &&
+        completePreview(selected.assets.map((asset) => asset.filename)))}
       notices={[
         <Notice key="preview" tone="warning" title="Preview firmware is not released">
           It can have errors. Read the pull request before you flash it.
