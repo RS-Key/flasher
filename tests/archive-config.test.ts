@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
+import { RS_KEY_REPOSITORY, RS_KEY_REPOSITORY_ID } from "../lib/repository";
 import { CLEANUP_PREVIEWS_CRON, MIRROR_ASSETS_CRON, REFRESH_RELEASES_CRON } from "../worker/app";
 
 const readConfig = async (name: string) => {
@@ -23,6 +24,13 @@ describe("Workers Free configuration", () => {
   it.each(["wrangler.jsonc", "wrangler.api.jsonc"])("%s has a trigger for each scheduled job", async (name) => {
     expect((await readConfig(name)).triggers?.crons)
       .toEqual([REFRESH_RELEASES_CRON, MIRROR_ASSETS_CRON, CLEANUP_PREVIEWS_CRON]);
+  });
+
+  it.each(["wrangler.jsonc", "wrangler.api.jsonc"])("%s trusts the current preview publisher", async (name) => {
+    expect((await readConfig(name)).vars).toMatchObject({
+      GITHUB_OIDC_REPOSITORY_ID: String(RS_KEY_REPOSITORY_ID),
+      GITHUB_OIDC_WORKFLOW_REF: `${RS_KEY_REPOSITORY}/.github/workflows/preview-publish.yml@refs/heads/main`,
+    });
   });
 
   it("serves the frontend without Worker code", async () => {

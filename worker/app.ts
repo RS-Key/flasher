@@ -115,7 +115,6 @@ function cacheResponse(ctx: WorkerContext, key: Request, response: Response): vo
 
 function apiCacheKey(request: Request): Request {
   const url = new URL(request.url);
-  if (url.pathname === "/api/releases") url.searchParams.set("catalog", RELEASES_KEY);
   url.searchParams.sort();
   return new Request(url.toString(), { method: "GET" });
 }
@@ -139,6 +138,7 @@ async function cachedApiResponse(
 function releasesCacheKey(request: Request): Request {
   const url = new URL(request.url);
   url.search = "";
+  url.searchParams.set("catalog", RELEASES_KEY);
   return new Request(url.toString(), { method: "GET" });
 }
 

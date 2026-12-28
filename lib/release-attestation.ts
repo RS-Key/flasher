@@ -147,6 +147,17 @@ async function fetchAttestationForDigest(
   headers: HeadersInit | undefined,
   fetcher: typeof fetch,
 ): Promise<ReleaseAttestation> {
+  // GitHub no longer serves the original owner's attestations after the transfer.
+  // Only pinned releases can use the archive, and their live tag must still match.
+  if (releasePublisher(release.tag, release.id, refDigest).repository !== RS_KEY_REPOSITORY) {
+    const bundles: Record<string, SerializedSigstoreBundle> = (await import("./legacy-release-bundles.json")).default;
+    const bundle = bundles[release.tag];
+    if (!bundle) throw new Error(`Missing archived release attestation for ${release.tag}.`);
+    const attestation = { repositoryId: RS_KEY_REPOSITORY_ID, refDigest, bundle: structuredClone(bundle) };
+    assertReleaseAttestationClaims(release, attestation);
+    return attestation;
+  }
+
   const url = new URL(`https://api.github.com/repos/${RS_KEY_REPOSITORY}/attestations/${refDigest}`);
   url.searchParams.set("predicate_type", "release");
   url.searchParams.set("per_page", "100");

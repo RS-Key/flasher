@@ -11,12 +11,51 @@ import { verifyReleaseAttestationServer } from "../lib/release-attestation-serve
 import type { ReleaseAttestation } from "../lib/release-attestation";
 import type { Release } from "../lib/releases";
 import fixture from "./fixtures/github-release-attestation.json";
+import legacyBundles from "../lib/legacy-release-bundles.json";
 
 function testData(): { release: Release; attestation: ReleaseAttestation } {
   return structuredClone(fixture) as { release: Release; attestation: ReleaseAttestation };
 }
 
+// Synthetic claims for the post-transfer GitHub API. Signature tests use the original bundles.
+function newReleaseData(repository = "RS-Key/RS-Key", ownerId = "293686327") {
+  const { release, attestation } = testData();
+  const statement = parseReleaseStatement(attestation.bundle);
+  release.tag = "v0.5.1";
+  release.id = 900000001;
+  const purl = `pkg:github/${repository}@${release.tag}`;
+  const ref = statement.subject.find((s) => s.uri === statement.predicate.purl)!;
+  ref.uri = purl;
+  Object.assign(statement.predicate, { repository, ownerId, tag: release.tag, databaseId: String(release.id), purl });
+  attestation.bundle.dsseEnvelope!.payload = btoa(JSON.stringify(statement));
+  return { release, attestation };
+}
+
 describe("GitHub keyless release attestation", () => {
+  it("verifies all 32 archived releases through v0.5.0 using only live tag refs", async () => {
+    const releases: Release[] = [];
+    const refs: Array<{ ref: string; object: { sha: string } }> = [];
+    for (const [tag, bundle] of Object.entries(legacyBundles)) {
+      const { predicate, subject } = parseReleaseStatement(bundle);
+      const sha = subject.find((item) => item.uri === predicate.purl)!.digest!.sha1;
+      refs.push({ ref: `refs/tags/${tag}`, object: { sha } });
+      releases.push({
+        ...fixture.release, tag, id: Number(predicate.databaseId),
+        assets: subject.flatMap(({ name, digest }, id) =>
+          name ? [{ id, name, size: 1, sha256: digest!.sha256 }] : []),
+      });
+    }
+    expect(releases).toHaveLength(32);
+    expect(releases).toContainEqual(expect.objectContaining({ tag: "v0.5.0", id: 467107153 }));
+    const fetcher = vi.fn(async (url: string | URL | Request) =>
+      String(url).includes("/git/matching-refs/tags/") ? Response.json(refs) : new Response(null, { status: 404 }));
+    const attestations = await fetchReleaseAttestations(releases, undefined, fetcher);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    for (const [index, release] of releases.entries()) {
+      await verifyReleaseAttestationServer(release, attestations[index]);
+    }
+  });
+
   it("verifies the official release bundle on the server", async () => {
     const { release, attestation } = testData();
     await expect(verifyReleaseAttestationServer(release, attestation)).resolves.toBeUndefined();
@@ -32,15 +71,7 @@ describe("GitHub keyless release attestation", () => {
     ["TheMaxMur/RS-Key", "31189199", false],
     ["RS-Key/RS-Key", "31189199", false],
   ] as const)("checks claims for a new tag from %s with owner ID %s", (repository, ownerId, accepted) => {
-    const { release, attestation } = testData();
-    const statement = parseReleaseStatement(attestation.bundle);
-    release.tag = "v9.9.9";
-    release.id = 900000001;
-    const purl = `pkg:github/${repository}@${release.tag}`;
-    const ref = statement.subject.find((s) => s.uri === statement.predicate.purl)!;
-    ref.uri = purl;
-    Object.assign(statement.predicate, { repository, ownerId, tag: release.tag, databaseId: String(release.id), purl });
-    attestation.bundle.dsseEnvelope!.payload = btoa(JSON.stringify(statement));
+    const { release, attestation } = newReleaseData(repository, ownerId);
     const check = () => assertReleaseAttestationClaims(release, attestation);
     if (accepted) expect(check).not.toThrow();
     else expect(check).toThrow(/does not describe/);
@@ -95,7 +126,7 @@ describe("GitHub keyless release attestation", () => {
   });
 
   it("loads the release attestation by the signed Git tag digest", async () => {
-    const { release, attestation } = testData();
+    const { release, attestation } = newReleaseData();
     const fetcher = vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
       if (url.includes("/git/ref/tags/")) {
@@ -114,7 +145,7 @@ describe("GitHub keyless release attestation", () => {
   });
 
   it("loads attestations on demand and shares concurrent and completed requests", async () => {
-    const { release, attestation } = testData();
+    const { release, attestation } = newReleaseData();
     const other = { ...release, tag: "unselected-release" };
     const fetcher = vi.fn(async (input: string | URL | Request) => {
       if (String(input).includes("/git/matching-refs/tags/")) {
@@ -142,7 +173,7 @@ describe("GitHub keyless release attestation", () => {
   });
 
   it("loads tag refs once when it loads a release list", async () => {
-    const { release, attestation } = testData();
+    const { release, attestation } = newReleaseData();
     const fetcher = vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
       if (url.includes("/git/matching-refs/tags/")) {

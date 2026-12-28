@@ -98,6 +98,17 @@ beforeEach(async () => {
 });
 
 describe("Worker cache", () => {
+  it("ignores edge manifests cached before the publisher transfer", async () => {
+    const kv = new MemoryKv();
+    kv.values.set("releases:v3", JSON.stringify({ refreshedAt: Date.now(), releases: [cachedRelease()] }));
+    const edge = new MemoryEdgeCache();
+    vi.stubGlobal("caches", { default: edge });
+    const request = new Request("https://flasher.test/api/releases");
+    await edge.put(request, Response.json({ releases: [] }));
+    const response = await apiWorker.fetch(request, { GITHUB_CACHE: kv } as never, context());
+    expect(response.headers.get("X-RS-Key-Cache")).toBe("KV");
+  });
+
   it("serves release metadata from the Cloudflare edge cache", async () => {
     const kv = new MemoryKv();
     kv.values.set("releases:v3", JSON.stringify({

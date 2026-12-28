@@ -57,11 +57,16 @@ wrangler queues create rs-key-preview-tasks
 npm run deploy:archiver
 ```
 
-The privileged `preview-publish` workflow authenticates with a short-lived GitHub Actions OIDC token. The Worker verifies GitHub's signature, the dedicated audience, the immutable RS-Key repository ID, and the publisher workflow ref on `main`. Preview publishing does not use a shared secret.
+The privileged `preview-publish` workflow authenticates with a short-lived GitHub Actions OIDC token. The Worker verifies GitHub's signature, the dedicated audience, the `RS-Key/RS-Key` repository name, the repository and owner IDs, and the publisher workflow ref on `main`. Preview publishing does not use a shared secret.
 
 ## Release data
 
 An hourly job refreshes the release list, and a second job copies missing assets to storage. The API reports the list as stale when the last successful refresh is more than 24 hours old.
+
+GitHub stopped serving the original release attestations after the repository transfer.
+`lib/legacy-release-bundles.json` contains the 32 signed bundles through `v0.5.0` from the last verified flasher catalog before the transfer.
+The loader checks the live Git tag digest and release ID against the pins in `lib/repository.ts` before using a bundle.
+New releases must have an attestation from `RS-Key/RS-Key`. The archive never authorizes preview uploads.
 
 `RELEASE_ATTESTATION_MODE` selects the check in the Worker:
 
