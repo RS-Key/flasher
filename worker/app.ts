@@ -153,6 +153,18 @@ function githubHeaders(env: Env, etag?: string): Headers {
   return headers;
 }
 
+// A token scoped to the previous owner can lose access to the public repository.
+const fetchPublicGitHub: typeof fetch = async (input, init) => {
+  const response = await fetch(input, init);
+  if (response.status !== 401 && response.status !== 403) return response;
+  const headers = new Headers(init?.headers);
+  if (!headers.has("Authorization") || response.headers.has("Retry-After") ||
+      response.headers.get("X-RateLimit-Remaining") === "0") return response;
+  await response.body?.cancel();
+  headers.delete("Authorization");
+  return fetch(input, { ...init, headers });
+};
+
 function sanitizeReleases(raw: GitHubRelease[]): Release[] {
   return raw.filter((release) => !release.draft && Number.isSafeInteger(release.id)).map((release) => {
     const antiRollbackEpoch = parseAntiRollbackEpochMarker(release.body);
@@ -222,7 +234,7 @@ async function verifyReleases(
   const pending = missing.slice(0, MAX_ATTESTATIONS_PER_REFRESH);
   if (pending.length) {
     // The fetch also checks the attestation claims: repository, tag, and every asset SHA-256.
-    const attestations = await fetchReleaseAttestations(pending, githubHeaders(env));
+    const attestations = await fetchReleaseAttestations(pending, githubHeaders(env), fetchPublicGitHub);
     // Load the certificate code only when it is necessary. It increases startup time and memory use.
     const verifySignature = mode === "signature"
       ? (await import("../lib/release-attestation-server")).verifyReleaseAttestationServer
@@ -251,7 +263,7 @@ async function getReleases(env: Env, force = false): Promise<{ value: CachedRele
     // A 304 response keeps the cached releases, so do not ask for one when they need more verification.
     const mode = attestationMode(env);
     const etag = cached?.releases.every((release) => verificationSatisfies(release, mode)) ? cached.etag : undefined;
-    const response = await fetch(`${RS_KEY_RELEASE_API}?per_page=100`, {
+    const response = await fetchPublicGitHub(`${RS_KEY_RELEASE_API}?per_page=100`, {
       headers: githubHeaders(env, etag),
     });
 
@@ -360,7 +372,7 @@ async function serveAsset(request: Request, env: Env, assetId: number): Promise<
     let releases = manifest?.releases ?? [];
     // A direct GitHub catalog may include a new tag before the next KV refresh.
     if (!releases.some((release) => release.tag === tag)) {
-      const response = await fetch(`${RS_KEY_RELEASE_API}/tags/${tag}`, {
+      const response = await fetchPublicGitHub(`${RS_KEY_RELEASE_API}/tags/${tag}`, {
         headers: githubHeaders(env),
       });
       if (response.status === 404) return json({ error: "Unknown release tag." }, { status: 404 });

@@ -98,6 +98,22 @@ beforeEach(async () => {
 });
 
 describe("Worker cache", () => {
+  it("can refresh public releases when GitHub rejects the token after a transfer", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(Response.json([{ id: 100, tag_name: "v1.0.0", immutable: true, assets: [] }]));
+    vi.stubGlobal("fetch", fetcher);
+    vi.mocked(verifyReleaseAttestationServer).mockClear();
+    const response = await apiWorker.fetch(
+      new Request("https://flasher.test/api/releases"),
+      { GITHUB_TOKEN: "test", RELEASE_ATTESTATION_MODE: "signature" }, context(),
+    );
+    expect(response.status).toBe(200);
+    expect(fetcher.mock.calls[0][1].headers.has("Authorization")).toBe(true);
+    expect(fetcher.mock.calls[1][1].headers.has("Authorization")).toBe(false);
+    expect(verifyReleaseAttestationServer).toHaveBeenCalledOnce();
+  });
+
   it("ignores edge manifests cached before the publisher transfer", async () => {
     const kv = new MemoryKv();
     kv.values.set("releases:v3", JSON.stringify({ refreshedAt: Date.now(), releases: [cachedRelease()] }));
