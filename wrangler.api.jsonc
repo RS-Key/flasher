@@ -5,6 +5,8 @@
   "main": "./worker/api.ts",
   "compatibility_date": "2026-05-22",
   "compatibility_flags": ["nodejs_compat"],
+  // Serve the disclosure contact on this host before the page redirect.
+  "assets": { "directory": "./api-public" },
   "vars": {
     "PAGES_REDIRECT_ORIGIN": "https://flash.rskey.dev",
     "ASSET_PUBLIC_BASE_URL": "https://rskey-assets.cofob.dev",

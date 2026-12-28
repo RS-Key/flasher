@@ -45,6 +45,21 @@ To change without an interruption, deploy in this sequence:
 
 The first API deployment deletes the `PreviewArchiver` Durable Object class. You cannot restore it with `wrangler rollback`. The class has no data.
 
+## Security contacts
+
+The frontend serves `public/.well-known/security.txt`. The API deployment
+serves `api-public/.well-known/security.txt` before redirecting page requests.
+Keep the contact, policy and expiration in sync and use each host's own
+HTTPS URL for `Canonical`. Verify a plain text response on each host after
+deployment.
+
+For the hybrid layout, publish `storage-public/.well-known/security.txt` as
+the single object `.well-known/security.txt` on the configured asset host
+with content type `text/plain; charset=utf-8`. Check the bucket's public
+hostname first. If it differs, update the canonical URL before uploading.
+For the complete layout, serve the old host's contact before its redirect
+rule if that host remains active.
+
 ## Preview archives
 
 The RS-Key publisher sends one `tar.zst` archive for each build. The API stores it and does not decompress it. The browser verifies the SHA-256 of each file.

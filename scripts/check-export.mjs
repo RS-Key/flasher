@@ -5,4 +5,8 @@ for (const page of ["index.html", "preview.html", "docs.html", "404.html"]) {
   const html = readFileSync(new URL(`../dist/client/${page}`, import.meta.url), "utf8");
   if (!html.includes("</html>")) throw new Error(`The exported page ${page} is not complete.`);
 }
+const contact = ".well-known/security.txt";
+const expected = readFileSync(new URL(`../public/${contact}`, import.meta.url));
+const exported = readFileSync(new URL(`../dist/client/${contact}`, import.meta.url));
+if (!expected.equals(exported)) throw new Error("The exported security.txt differs from the original.");
 console.log("All pages were exported.");
