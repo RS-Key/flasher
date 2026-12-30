@@ -11,6 +11,7 @@ import { verifyReleaseAttestationServer } from "../lib/release-attestation-serve
 import type { ReleaseAttestation } from "../lib/release-attestation";
 import type { Release } from "../lib/releases";
 import fixture from "./fixtures/github-release-attestation.json";
+import rotatedFixture from "./fixtures/github-release-v0.5.2.json";
 import legacyBundles from "../lib/legacy-release-bundles.json";
 
 function testData(): { release: Release; attestation: ReleaseAttestation } {
@@ -54,6 +55,12 @@ describe("GitHub keyless release attestation", () => {
     for (const [index, release] of releases.entries()) {
       await verifyReleaseAttestationServer(release, attestations[index]);
     }
+  });
+
+  it("verifies v0.5.2 after GitHub rotated the timestamp and signing authorities", async () => {
+    const { release, attestation } = rotatedFixture;
+    await verifyReleaseAttestationServer(release, attestation);
+    await verifyReleaseAttestationClient(release, attestation);
   });
 
   it("verifies the official release bundle on the server", async () => {
