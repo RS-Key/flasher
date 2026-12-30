@@ -37,6 +37,8 @@ Do not redirect `/api/` while the RS-Key publisher uses the old address. An HTTP
 - `wrangler.api.jsonc` configures the API, the storage, and the scheduled jobs. It redirects page requests to `PAGES_REDIRECT_ORIGIN` and adds `from_old_domain=true`. It never redirects `/api/`.
 - `wrangler.frontend.jsonc` serves the pages, `/api/releases` and `/api/assets/{id}` at `flash.rskey.dev`. `VITE_FLASHER_API_BASE` selects the separate preview and storage API, by default `https://rskey.fob.wtf`.
 
+The [API reference](https://flash.rskey.dev/docs) uses the release mirror as its default server. Use the asset ID from the manifest to download a release file. Check its size and SHA-256 against the signed release. Preview and inventory requests use the server listed on each path in [OpenAPI](https://flash.rskey.dev/openapi.yml). Updating the frontend leaves the preview upload handler in place.
+
 Run `npm run deploy:frontend` after each firmware release. The build reads the public GitHub catalog, verifies the signed release statements against the live tags and checks every file by size and SHA-256. It rechecks files in `work/release-assets/` before reuse. An invalid signature or file stops the build before upload. The browser also verifies the selected release and download.
 
 Check the newest stable tag in `https://flash.rskey.dev/api/releases`, the **Release verified** status, and a fresh emulator session at `https://demo.rskey.dev/`. A release update requires no preview API deployment. For a build without publishing, run `VITE_FLASHER_API_BASE=https://rskey.fob.wtf npm run build:frontend`.

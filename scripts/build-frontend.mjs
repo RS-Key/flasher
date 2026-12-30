@@ -2,6 +2,8 @@
 import { runnerImport } from "vite";
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { dump } from "js-yaml";
+import { frontendSpec } from "./frontend-openapi.mjs";
 
 const value = process.env.VITE_FLASHER_API_BASE;
 if (!value) throw new Error("Set VITE_FLASHER_API_BASE to the API origin, for example https://rskey.fob.wtf.");
@@ -15,6 +17,4 @@ await runnerImport("./scripts/export-releases.ts", { configFile: false, envDir: 
 
 const specification = new URL("../dist/client/openapi.yml", import.meta.url);
 const source = readFileSync(specification, "utf8");
-const server = "servers:\n  - url: /\n    description: Current host\n";
-if (!source.includes(server)) throw new Error("Could not find the server entry in openapi.yml.");
-writeFileSync(specification, source.replace(server, `servers:\n  - url: ${api.origin}\n    description: Preview and storage API\n`));
+writeFileSync(specification, dump(frontendSpec(source, api.origin), { noRefs: true }));
