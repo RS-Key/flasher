@@ -122,6 +122,19 @@ describe("preview upload contract", () => {
     expect(() => parsePreviewMetadata(withNoTouch)).toThrow("Invalid preview asset metadata");
   });
 
+  it.each([
+    ["variant", "private-variant"],
+    ["filename", "private-filename"],
+    ["size", 0],
+    ["sha256", "private-digest"],
+  ] as const)("identifies the invalid %s without reflecting input", (field, value) => {
+    const body = metadata();
+    Object.assign(body.assets[3], { [field]: value });
+    expect(() => parsePreviewMetadata(body)).toThrow(
+      new RegExp(`^Invalid preview asset metadata at assets\\[3\\]\\.${field}\\.$`),
+    );
+  });
+
   it("uses deterministic storage paths", () => {
     expect(previewStorageKey(metadata(), "default", "c".repeat(64)))
       .toBe(`previews/123/2/${"c".repeat(64)}-default.uf2`);

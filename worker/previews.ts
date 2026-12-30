@@ -166,14 +166,17 @@ export function parsePreviewMetadata(value: unknown): PreviewUploadMetadata {
   if (new Set(pullRequests.map((item) => item.number)).size !== pullRequests.length) {
     throw new Error("Duplicate pull request metadata.");
   }
-  const assets = value.assets.map((asset) => {
-    if (!isRecord(asset) || typeof asset.variant !== "string" || typeof asset.filename !== "string" ||
-        !isPreviewFilename(asset.filename) ||
-        asset.filename !== previewAssetFilename(asset.variant) || !Number.isSafeInteger(asset.size) ||
-        Number(asset.size) < 512 || Number(asset.size) > MAX_ASSET_SIZE ||
-        typeof asset.sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(asset.sha256)) {
-      throw new Error("Invalid preview asset metadata.");
+  const assets = value.assets.map((asset, index) => {
+    const invalid = (field: string) => new Error(`Invalid preview asset metadata at assets[${index}]${field}.`);
+    if (!isRecord(asset)) throw invalid("");
+    if (typeof asset.variant !== "string" || !isPreviewFilename(previewAssetFilename(asset.variant))) {
+      throw invalid(".variant");
     }
+    if (asset.filename !== previewAssetFilename(asset.variant)) throw invalid(".filename");
+    if (!Number.isSafeInteger(asset.size) || Number(asset.size) < 512 || Number(asset.size) > MAX_ASSET_SIZE) {
+      throw invalid(".size");
+    }
+    if (typeof asset.sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(asset.sha256)) throw invalid(".sha256");
     return {
       variant: asset.variant as PreviewUploadMetadata["assets"][number]["variant"],
       filename: asset.filename,
