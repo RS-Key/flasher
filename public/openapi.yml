@@ -5,7 +5,7 @@ info:
   description: |
     Public API for verified RS-Key firmware releases, CI preview builds, and
     asset storage inventory. The static release mirror serves files directly.
-    Preview downloads redirect to the storage domain.
+    Follow the redirect to download a preview archive and verify its SHA-256.
     Read-only API responses use the runtime cache and declare their TTL with
     Cache-Control.
   license:
@@ -426,35 +426,7 @@ paths:
               examples:
                 page:
                   value:
-                    items:
-                      - object:
-                          key: releases/v0.4.10/rs-key-v0.4.10-default.uf2
-                          version: 3152d9b8
-                          size: 1615360
-                          etag: 8e946c34dc476465e96e7f54c31acc98
-                          uploadedAt: "2026-08-26T16:24:47.000Z"
-                          storageClass: Standard
-                          checksums:
-                            sha256: f9944a0c0a657cc5ff0b0c0c0aa5c3315ad58f2128410007221ab3269934998f
-                          httpMetadata:
-                            contentType: application/octet-stream
-                            cacheControl: public, max-age=31536000, immutable
-                          customMetadata:
-                            assetId: "513973851"
-                            tag: v0.4.10
-                          publicUrl: https://rskey-assets.cofob.dev/releases/v0.4.10/rs-key-v0.4.10-default.uf2
-                        releaseAsset:
-                          releaseId: 370369339
-                          tag: v0.4.10
-                          releaseName: RS-Key v0.4.10
-                          publishedAt: "2026-08-14T05:22:15Z"
-                          prerelease: false
-                          immutable: true
-                          asset:
-                            id: 513973851
-                            name: rs-key-v0.4.10-default.uf2
-                            size: 1615360
-                            sha256: f9944a0c0a657cc5ff0b0c0c0aa5c3315ad58f2128410007221ab3269934998f
+                    items: []
                     nextCursor: null
         "400": { $ref: "#/components/responses/BadRequest" }
         "502": { $ref: "#/components/responses/UpstreamError" }
@@ -518,12 +490,12 @@ components:
       schema: { type: string }
   responses:
     AssetRedirect:
-      description: Temporary redirect to the public asset. File validation does not occur during this GET request.
+      description: Follow the redirect and verify the downloaded file against its published size and SHA-256.
       headers:
         Location:
           required: true
           schema: { type: string, format: uri }
-          example: https://rskey-assets.cofob.dev/releases/v0.4.10/rs-key-v0.4.10-default.uf2
+          example: https://flash.rskey.dev/previews/123/2/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-previews.tar.zst
         Cache-Control:
           $ref: "#/components/headers/CacheControl"
         X-RS-Key-Cache:

@@ -20,7 +20,7 @@
     "deploy": "npm run build && wrangler deploy",
     "deploy:api": "wrangler deploy -c wrangler.api.jsonc",
     "deploy:api:with-pages": "npm run build && wrangler deploy -c wrangler.api.jsonc --assets dist/client --var PAGES_REDIRECT_ORIGIN:",
-    "deploy:frontend": "VITE_FLASHER_API_BASE=${VITE_FLASHER_API_BASE:-https://rskey.fob.wtf} npm run build:frontend && wrangler deploy -c wrangler.frontend.jsonc",
+    "deploy:frontend": "npm run build:frontend && wrangler deploy -c wrangler.frontend.jsonc",
     "deploy:archiver": "wrangler deploy -c wrangler.archiver.jsonc"
   },
   "dependencies": {

@@ -13,7 +13,7 @@ import {
 } from "../worker/previews";
 
 const OIDC_TRUST: GitHubOidcTrust = {
-  audience: "https://rskey.fob.wtf/api/previews",
+  audience: "https://flash.rskey.dev/api/previews",
   repositoryId: "1266469959",
   workflowRef: "RS-Key/RS-Key/.github/workflows/preview-publish.yml@refs/heads/main",
 };
@@ -184,6 +184,7 @@ describe("preview upload contract", () => {
 
   it.each([
     { repository: "TheMaxMur/RS-Key" },
+    { aud: "https://rskey.fob.wtf/api/previews" },
     { repository_owner_id: "31189199" },
     { workflow_ref: "TheMaxMur/RS-Key/.github/workflows/preview-publish.yml@refs/heads/main" },
   ])("rejects a previous publisher claim %j", async (claims) => {

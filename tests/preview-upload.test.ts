@@ -8,6 +8,7 @@ vi.mock("../worker/github-oidc", async (original) => ({
 }));
 
 import { PREVIEW_VARIANTS, previewAssetFilename } from "../lib/previews";
+import frontend from "../worker/frontend";
 import { handlePreviewRequest, parsePreviewArchiveMetadata } from "../worker/previews";
 
 /** Runs the real SQL and migrations. Only the D1 methods that the Worker uses are available. */
@@ -68,15 +69,26 @@ async function metadata() {
 describe("preview archive upload", () => {
   let database: TestDatabase;
   let objects: Map<string, Uint8Array>;
+  let storedDigest: string | undefined;
   let env: never;
 
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     database = new TestDatabase();
     objects = new Map();
+    storedDigest = undefined;
+    const checksums = { toJSON: () => ({ sha256: storedDigest }) };
     env = {
       PREVIEWS: database,
       RELEASE_ASSETS: {
+        head: async (key: string) => {
+          const bytes = objects.get(key);
+          return bytes && { size: bytes.byteLength, checksums };
+        },
+        get: async (key: string) => {
+          const bytes = objects.get(key);
+          return bytes && { size: bytes.byteLength, checksums, body: new Response(bytes.slice().buffer).body };
+        },
         put: async (key: string, body: ReadableStream, options: { sha256: ArrayBuffer }) => {
           const bytes = new Uint8Array(await new Response(body).arrayBuffer());
           const expected = Buffer.from(options.sha256).toString("hex");
@@ -130,6 +142,59 @@ describe("preview archive upload", () => {
       .toBe(`https://assets.test/previews/123/2/${sha256}-previews.tar.zst`);
     expect(database.sqlite.prepare("SELECT COUNT(*) AS n FROM preview_assets WHERE r2_key IS NOT NULL").get()).toEqual({ n: 0 });
     expect(database.sqlite.prepare("SELECT legacy_deleted_at IS NOT NULL AS done FROM preview_archives").get()).toEqual({ done: 1 });
+  });
+
+  const origin = "https://flash.rskey.dev";
+  const request = (path: string, method = "GET") =>
+    frontend.fetch(new Request(origin + path, { method }), env, { waitUntil: vi.fn(), passThroughOnException: vi.fn() });
+
+  it("serves only published, unexpired objects on the project domain", async () => {
+    Object.assign(env, { ASSET_PUBLIC_BASE_URL: origin });
+    const body = await metadata();
+    const key = `previews/123/2/${body.archive.sha256}-previews.tar.zst`;
+    const path = "/" + key;
+    await start(body);
+    objects.set(key, archive);
+    expect((await request(path)).status).toBe(404);
+    expect((await put(archive)).status).toBe(201);
+    const redirect = await request("/api/preview-archives/123%3A2");
+    expect(redirect.status).toBe(307);
+    expect(redirect.headers.get("Location")).toBe(origin + path);
+    const response = await request(path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("application/zstd");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(archive);
+    const head = await request(path, "HEAD");
+    expect(head.headers.get("Content-Length")).toBe(String(archive.byteLength));
+    expect(head.body).toBeNull();
+    expect((await request(path, "PUT")).status).toBe(405);
+    expect((await request("/previews/unpublished")).status).toBe(404);
+    expect((await request("/api/assets/1")).status).toBe(404);
+    objects.set(key, archive.slice(1));
+    expect((await request(path)).status).toBe(502);
+    objects.set(key, archive);
+    storedDigest = "0".repeat(64);
+    expect((await request(path, "HEAD")).status).toBe(502);
+    storedDigest = body.archive.sha256;
+    expect((await request(path, "HEAD")).status).toBe(200);
+    database.sqlite.exec("UPDATE preview_builds SET expires_at = 0");
+    expect((await request(path)).status).toBe(404);
+  });
+
+  it("keeps individual UF2 downloads available until archival", async () => {
+    await start(await metadata());
+    const bytes = new Uint8Array(512);
+    const digest = await hexDigest(bytes);
+    const key = `previews/123/2/${digest}-token2-pico.uf2`;
+    database.sqlite.exec("UPDATE preview_builds SET status = 'ready'");
+    database.sqlite.prepare("UPDATE preview_assets SET r2_key = ?, sha256 = ? WHERE variant = 'token2-pico'")
+      .run(key, digest);
+    objects.set(key, bytes);
+    const response = await request("/" + key);
+    expect(response.headers.get("Content-Type")).toBe("application/octet-stream");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+    database.sqlite.exec("UPDATE preview_assets SET r2_key = NULL");
+    expect((await request("/" + key)).status).toBe(404);
   });
 
   it("accepts repeated requests, also with a different archive of the same build", async () => {

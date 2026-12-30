@@ -1,12 +1,11 @@
-// Publish verified releases with the pages. Preview storage stays on its own origin.
+// Publish verified releases with the pages. Previews use the same origin by default.
 import { runnerImport } from "vite";
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dump } from "js-yaml";
 import { frontendSpec } from "./frontend-openapi.mjs";
 
-const value = process.env.VITE_FLASHER_API_BASE;
-if (!value) throw new Error("Set VITE_FLASHER_API_BASE to the API origin, for example https://rskey.fob.wtf.");
+const value = process.env.VITE_FLASHER_API_BASE || "https://flash.rskey.dev";
 const api = new URL(value);
 if (value !== api.origin) throw new Error(`VITE_FLASHER_API_BASE must be an origin without a path: ${api.origin}`);
 

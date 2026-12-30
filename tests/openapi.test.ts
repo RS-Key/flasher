@@ -15,6 +15,23 @@ const documentedPaths = [
 ];
 
 describe("OpenAPI documentation", () => {
+  it("defaults all public operations to the project domain", async () => {
+    const source = await readFile(new URL("../public/openapi.yml", import.meta.url), "utf8");
+    const spec = frontendSpec(source);
+    expect(JSON.stringify(spec)).not.toMatch(/rskey-assets\.cofob\.dev|rskey\.fob\.wtf/);
+    expect(spec.paths["/api/previews"].post.description).toContain("https://flash.rskey.dev/api/previews");
+    const listing = spec.paths["/api/storage/releases"].get.responses["200"];
+    expect(listing.content["application/json"].examples.page.value).toEqual({ items: [], nextCursor: null });
+    for (const path of documentedPaths) {
+      const item = spec.paths[path];
+      for (const method of ["get", "post", "put"]) {
+        if (!item[method]) continue;
+        const servers = item[method].servers ?? item.servers ?? spec.servers;
+        expect(servers.map(({ url }: { url: string }) => url)).toEqual(["https://flash.rskey.dev"]);
+      }
+    }
+  });
+
   it("uses the mirror for releases and the preview service for every storage and preview request", async () => {
     const source = await readFile(new URL("../public/openapi.yml", import.meta.url), "utf8");
     const preview = "https://preview.example.org";
@@ -43,7 +60,7 @@ describe("OpenAPI documentation", () => {
     expect(specification).toContain("openapi: 3.1.0");
     for (const path of documentedPaths) expect(specification).toContain(`  ${path}:`);
     expect(specification).toContain('"307": { $ref: "#/components/responses/AssetRedirect" }');
-    expect(specification).toContain("https://rskey-assets.cofob.dev/");
+    expect(specification).toContain("https://flash.rskey.dev/previews/");
     for (const path of ["/api/releases", "/api/assets/{assetId}"]) {
       expect(specification).toContain(`  ${path}:\n    servers:\n      - url: /`);
     }

@@ -5,9 +5,9 @@ The service runs on Workers Free. The pages are exported at build time and Stati
 | Layout | Commands | Use |
 | --- | --- | --- |
 | Complete | `npm run deploy` | Pages, API, and storage in one account |
-| Hybrid | `npm run deploy:frontend` | Pages and verified releases in one account, previews served by a separate API |
+| Project | `npm run deploy:frontend` | Static releases and the preview API at `flash.rskey.dev` |
 
-Set `CLOUDFLARE_ACCOUNT_ID` for each command when you use more than one account. Set the `GITHUB_TOKEN` secret on the Worker that has the API. Without it, GitHub applies the rate limit to the shared Cloudflare addresses and refreshes can fail.
+Select the account that owns the site in Wrangler. The complete layout needs a `GITHUB_TOKEN` secret for scheduled GitHub refreshes. The project layout verifies releases at build time.
 
 ## Complete layout
 
@@ -30,26 +30,31 @@ The old domain needs only a redirect rule in its zone (Rules, Redirect Rules) an
 concat("https://flash.rskey.dev", http.request.uri.path, "?from_old_domain=true&", http.request.uri.query)
 ```
 
-Do not redirect `/api/` while the RS-Key publisher uses the old address. An HTTP client removes the `Authorization` header when a redirect goes to a different host.
+Keep `/api/` out of page redirects. The publisher rejects redirects on authenticated requests.
 
-## Hybrid layout
+## Project layout
 
-- `wrangler.api.jsonc` configures the API, the storage, and the scheduled jobs. It redirects page requests to `PAGES_REDIRECT_ORIGIN` and adds `from_old_domain=true`. It never redirects `/api/`.
-- `wrangler.frontend.jsonc` serves the pages, `/api/releases` and `/api/assets/{id}` at `flash.rskey.dev`. `VITE_FLASHER_API_BASE` selects the separate preview and storage API, by default `https://rskey.fob.wtf`.
+`wrangler.frontend.jsonc` binds the Worker to the project's D1 database and private R2 bucket. On a new account, enable R2, create both resources, and copy the new database ID into the configuration before running the migrations.
 
-The [API reference](https://flash.rskey.dev/docs) uses the release mirror as its default server. Use the asset ID from the manifest to download a release file. Check its size and SHA-256 against the signed release. Preview and inventory requests use the server listed on each path in [OpenAPI](https://flash.rskey.dev/openapi.yml). Updating the frontend leaves the preview upload handler in place.
+```sh
+wrangler d1 create rs-key-flasher-previews -c wrangler.frontend.jsonc
+wrangler r2 bucket create rs-key-flasher-previews -c wrangler.frontend.jsonc
+wrangler d1 migrations apply rs-key-flasher-previews -c wrangler.frontend.jsonc --remote
+```
+
+The [API reference](https://flash.rskey.dev/docs) and [OpenAPI description](https://flash.rskey.dev/openapi.yml) use the same host for releases, previews and storage. Use the asset ID from `/api/releases` to download a file at `/api/assets/{id}`. The storage inventory lists R2 objects only. Static releases do not appear in that inventory.
+
+The Worker serves `/api/previews` and its upload endpoints. Preview downloads redirect to `/previews/…` on the same host. The Worker checks the build's status and expiration before reading R2. Only the cleanup job runs on a schedule. Leave `VITE_FLASHER_API_BASE` unset for this deployment.
 
 Run `npm run deploy:frontend` after each firmware release. The build reads the public GitHub catalog, verifies the signed release statements against the live tags and checks every file by size and SHA-256. It rechecks files in `work/release-assets/` before reuse. An invalid signature or file stops the build before upload. The browser also verifies the selected release and download.
 
-Check the newest stable tag in `https://flash.rskey.dev/api/releases`, the **Release verified** status, and a fresh emulator session at `https://demo.rskey.dev/`. A release update requires no preview API deployment. For a build without publishing, run `VITE_FLASHER_API_BASE=https://rskey.fob.wtf npm run build:frontend`.
+Check the newest stable tag in `https://flash.rskey.dev/api/releases`, the **Release verified** status, and a fresh emulator session at `https://demo.rskey.dev/`. To build without publishing, run `npm run build:frontend`.
 
-For an initial split of a combined Worker, deploy in this sequence.
+When moving previews from the former API, keep the original objects and metadata until the new publisher and downloads have been verified.
 
-1. `npm run deploy:api:with-pages` keeps the pages on the old domain and adds CORS to the API.
-2. `npm run deploy:frontend` publishes the new domain. Test it.
-3. `npm run deploy:api` starts the redirect. To stop it, do step 1 again.
-
-The first API deployment deletes the `PreviewArchiver` Durable Object class. You cannot restore it with `wrangler rollback`. The class has no data.
+1. Match each archive to the successful CI run and attempt. Check every UF2 and archive hash before copying to R2. Read back the copies before importing D1 rows. Preserve IDs, source, hashes and expiration times.
+2. Deploy the project layout. Compare the list, metadata and downloads with the original inventory.
+3. Use `https://flash.rskey.dev/api/previews` for both the publisher URL and the OIDC audience. Verify a real CI upload and all eight downloads before retiring the old API. Keep the page redirect.
 
 ## Security contacts
 
@@ -59,7 +64,7 @@ Keep the contact, policy and expiration in sync and use each host's own
 HTTPS URL for `Canonical`. Verify a plain text response on each host after
 deployment.
 
-For the hybrid layout, publish `storage-public/.well-known/security.txt` as
+For a separate public asset host, publish `storage-public/.well-known/security.txt` as
 the single object `.well-known/security.txt` on the configured asset host
 with content type `text/plain; charset=utf-8`. Check the bucket's public
 hostname first. If it differs, update the canonical URL before uploading.
@@ -87,7 +92,7 @@ The privileged `preview-publish` workflow authenticates with a short-lived GitHu
 
 ## Release data
 
-The hybrid site publishes a snapshot with the frontend. Its `refreshedAt` records the build time. Only the standalone API Worker has hourly jobs to refresh the list and mirror missing assets. That Worker reports stale data after 24 hours without a successful refresh.
+The project site publishes a snapshot with the frontend. Its `refreshedAt` records the build time. The complete layout also has hourly jobs to refresh the list and mirror missing assets. That Worker reports stale data after 24 hours without a successful refresh.
 
 GitHub stopped serving the original release attestations after the repository transfer.
 `lib/legacy-release-bundles.json` contains the 32 signed bundles through `v0.5.0` from the last verified flasher catalog before the transfer.

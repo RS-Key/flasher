@@ -33,8 +33,24 @@ describe("Workers Free configuration", () => {
     });
   });
 
-  it("serves the frontend without Worker code", async () => {
-    expect(await readConfig("wrangler.frontend.jsonc")).not.toHaveProperty("main");
+  it("keeps signed releases static and runs preview requests on the project domain", async () => {
+    const config = await readConfig("wrangler.frontend.jsonc");
+    expect(config).toMatchObject({
+      main: "./worker/frontend.ts",
+      assets: { directory: "./dist/client", run_worker_first: [
+        "/api/previews", "/api/previews/*", "/api/preview-archives/*", "/api/preview-assets/*", "/api/storage/*", "/previews/*",
+      ] },
+      vars: {
+        ASSET_PUBLIC_BASE_URL: "https://flash.rskey.dev",
+        GITHUB_OIDC_AUDIENCE: "https://flash.rskey.dev/api/previews",
+        GITHUB_OIDC_REPOSITORY_ID: String(RS_KEY_REPOSITORY_ID),
+        GITHUB_OIDC_WORKFLOW_REF: `${RS_KEY_REPOSITORY}/.github/workflows/preview-publish.yml@refs/heads/main`,
+      },
+      routes: [{ pattern: "flash.rskey.dev", custom_domain: true }],
+      d1_databases: [{ binding: "PREVIEWS", database_name: "rs-key-flasher-previews" }],
+      r2_buckets: [{ binding: "RELEASE_ASSETS", bucket_name: "rs-key-flasher-previews" }],
+      triggers: { crons: [CLEANUP_PREVIEWS_CRON] },
+    });
   });
 });
 

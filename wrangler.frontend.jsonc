@@ -1,12 +1,36 @@
 {
-  // Pages and verified release files use Static Assets. Previews use the separate API.
+  // Pages and verified releases stay static. Only previews use D1 and R2.
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "rs-key-flasher-frontend",
+  "main": "./worker/frontend.ts",
   "compatibility_date": "2026-05-22",
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./dist/client",
+    "run_worker_first": [
+      "/api/previews", "/api/previews/*", "/api/preview-archives/*",
+      "/api/preview-assets/*", "/api/storage/*", "/previews/*"
+    ],
     "not_found_handling": "404-page"
   },
+  "vars": {
+    "ASSET_PUBLIC_BASE_URL": "https://flash.rskey.dev",
+    "GITHUB_OIDC_AUDIENCE": "https://flash.rskey.dev/api/previews",
+    "GITHUB_OIDC_REPOSITORY_ID": "1266469959",
+    "GITHUB_OIDC_WORKFLOW_REF": "RS-Key/RS-Key/.github/workflows/preview-publish.yml@refs/heads/main"
+  },
+  "d1_databases": [
+    {
+      "binding": "PREVIEWS",
+      "database_name": "rs-key-flasher-previews",
+      "database_id": "09902d28-1405-4dfd-8c8d-f288947d785e",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "RELEASE_ASSETS", "bucket_name": "rs-key-flasher-previews" }
+  ],
+  "triggers": { "crons": ["40 3 * * *"] },
   "routes": [
     { "pattern": "flash.rskey.dev", "custom_domain": true }
   ]
