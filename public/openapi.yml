@@ -4,8 +4,8 @@ info:
   version: 1.2.0
   description: |
     Public API for verified RS-Key firmware releases, CI preview builds, and
-    asset storage inventory. Firmware download endpoints validate their
-    metadata and return a 307 redirect to the public storage domain.
+    asset storage inventory. The static release mirror serves files directly.
+    Preview downloads redirect to the storage domain.
     Read-only API responses use the runtime cache and declare their TTL with
     Cache-Control.
   license:
@@ -20,6 +20,8 @@ tags:
   - name: Storage inventory
 paths:
   /api/releases:
+    servers:
+      - url: /
     get:
       tags: [Releases]
       summary: List verified releases
@@ -28,7 +30,8 @@ paths:
         attestation describes the release, its tag, and the SHA-256 of every asset.
         serverVerification tells if the server also verified the keyless signature.
         A client that needs this guarantee must verify the attestation itself.
-        The manifest is stale when the last successful refresh is more than 24 hours old.
+        The static mirror refreshes at deployment. The standalone Worker marks
+        its own manifest stale after 24 hours without a successful refresh.
       operationId: listReleases
       responses:
         "200":
@@ -67,14 +70,16 @@ paths:
         "502": { $ref: "#/components/responses/UpstreamError" }
 
   /api/assets/{assetId}:
+    servers:
+      - url: /
     get:
       tags: [Releases]
       summary: Get a release asset download
       description: |
-        Redirects an existing stored object without validating its contents during GET.
-        If the object is not stored, the server validates the release metadata and file
-        while it copies the asset from GitHub, then redirects the client. The client
-        validates the downloaded size and SHA-256 value.
+        The static mirror serves the file by ID after verification at build time.
+        The standalone Worker validates metadata before copying a missing object
+        and redirects downloads to storage. Clients check the size and SHA-256
+        against the signed release in both layouts.
       operationId: redirectReleaseAsset
       parameters:
         - $ref: "#/components/parameters/AssetId"
@@ -98,6 +103,11 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 33554432 }
           example: 1615360
       responses:
+        "200":
+          description: The verified release file from the static mirror.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
         "307": { $ref: "#/components/responses/AssetRedirect" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }

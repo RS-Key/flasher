@@ -132,7 +132,7 @@ export function Flasher() {
     const loadDirect = () => fetchManifest(GITHUB_RELEASES_URL, true);
     resolveReleaseManifest(
       request.preferGitHub,
-      () => fetchManifest(`${import.meta.env.VITE_FLASHER_API_BASE || ""}/api/releases`, false),
+      () => fetchManifest("/api/releases", false),
       loadDirect,
     )
       .then(({ manifest: data, directGitHub: resolvedDirectGitHub, directFallback: usedDirectFallback, directError: reason }) => {

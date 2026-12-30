@@ -21,6 +21,17 @@ describe("firmware asset URL", () => {
     expect(url).toContain("sha256=");
   });
 
+  it("keeps the release mirror local when previews use a separate API", () => {
+    vi.stubEnv("VITE_FLASHER_API_BASE", "https://preview.example");
+    try {
+      expect(assetUrl(asset)).toMatch(/^\/api\/assets\/42\?/);
+      expect(assetUrl({ ...asset, source: "preview", buildId: "123:1", commitSha: "abc" }))
+        .toBe("https://preview.example/api/preview-assets/42");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("requests binary data from the GitHub REST API in direct mode", async () => {
     const bytes = new Uint8Array(asset.size);
     const fetcher = vi.fn(async () => new Response(bytes));

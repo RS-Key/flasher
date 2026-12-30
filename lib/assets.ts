@@ -19,7 +19,7 @@ export function assetUrl(asset: FirmwareAsset, directGitHub = false): string {
     sha256: asset.sha256,
     size: String(asset.size),
   });
-  return `${base}/api/assets/${asset.id}?${query}`;
+  return `/api/assets/${asset.id}?${query}`;
 }
 
 export function hex(bytes: ArrayBuffer | Uint8Array): string {

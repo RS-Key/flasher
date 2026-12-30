@@ -20,6 +20,9 @@ describe("OpenAPI documentation", () => {
     for (const path of documentedPaths) expect(specification).toContain(`  ${path}:`);
     expect(specification).toContain('"307": { $ref: "#/components/responses/AssetRedirect" }');
     expect(specification).toContain("https://rskey-assets.cofob.dev/");
+    for (const path of ["/api/releases", "/api/assets/{assetId}"]) {
+      expect(specification).toContain(`  ${path}:\n    servers:\n      - url: /`);
+    }
     expect(specification).toContain("serverVerification:");
     expect(specification).toContain("AntiRollbackEpochRecommendation:");
     expect(specification).toContain('antiRollbackEpoch: { $ref: "#/components/schemas/AntiRollbackEpochRecommendation" }');

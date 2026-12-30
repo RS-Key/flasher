@@ -1,4 +1,5 @@
-// Builds the pages for a deployment that uses the API on a different origin.
+// Publish verified releases with the pages. Preview storage stays on its own origin.
+import { runnerImport } from "vite";
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -10,8 +11,10 @@ if (value !== api.origin) throw new Error(`VITE_FLASHER_API_BASE must be an orig
 const build = spawnSync("npm", ["run", "build"], { stdio: "inherit" });
 if (build.status !== 0) process.exit(build.status ?? 1);
 
+await runnerImport("./scripts/export-releases.ts", { configFile: false, envDir: false });
+
 const specification = new URL("../dist/client/openapi.yml", import.meta.url);
 const source = readFileSync(specification, "utf8");
 const server = "servers:\n  - url: /\n    description: Current host\n";
 if (!source.includes(server)) throw new Error("Could not find the server entry in openapi.yml.");
-writeFileSync(specification, source.replace(server, `servers:\n  - url: ${api.origin}\n    description: RS-Key API\n`));
+writeFileSync(specification, source.replace(server, `servers:\n  - url: ${api.origin}\n    description: Preview and storage API\n`));
