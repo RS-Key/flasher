@@ -29,7 +29,8 @@ Use `npm run check:source` to run ESLint, TypeScript and Vitest in parallel.
 `npm run check` then builds the site and verifies the exported pages.
 Use `npm test` for Vitest alone.
 
-See [Deployment](docs/deployment.md) for the Cloudflare setup.
+See [Deployment](docs/deployment.md) for the Cloudflare setup and
+[Self-hosting](docs/self-hosting.md) for Node.js and SQLite.
 
 ## Pre-commit checks
 
