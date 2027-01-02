@@ -5,6 +5,18 @@ vi.mock("../worker/preview-archiver", () => ({ PreviewArchiver: class {} }));
 import worker from "../worker/archiver";
 
 describe("Preview task Queue", () => {
+  it("defers queued tasks and skips reconciliation in read-only mode", async () => {
+    const env = { READ_ONLY: "1" };
+    const waitUntil = vi.fn();
+    const retryAll = vi.fn();
+    const ack = vi.fn();
+    await worker.scheduled({}, env, { waitUntil });
+    await worker.queue({ retryAll, messages: [{ ack }] } as never, env);
+    expect(waitUntil).not.toHaveBeenCalled();
+    expect(retryAll).toHaveBeenCalledWith({ delaySeconds: 3600 });
+    expect(ack).not.toHaveBeenCalled();
+  });
+
   it("archives one build and schedules cleanup after 24 hours", async () => {
     const archive = vi.fn(async () => "created" as const);
     const send = vi.fn();

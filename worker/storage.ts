@@ -1,8 +1,26 @@
 export const DEFAULT_STORAGE_LIST_LIMIT = 50;
 export const MAX_STORAGE_LIST_LIMIT = 100;
 
+export type StorageObject = Pick<R2Object,
+  "key" | "version" | "size" | "etag" | "uploaded" | "storageClass" | "checksums" | "httpMetadata" | "customMetadata"
+>;
+export type StoragePage = { objects: StorageObject[] } &
+  ({ truncated: false } | { truncated: true; cursor: string });
+export interface StoragePutOptions {
+  sha256: ArrayBuffer;
+  httpMetadata?: R2HTTPMetadata;
+  customMetadata?: Record<string, string>;
+}
+export interface ObjectBucket {
+  head(key: string): Promise<StorageObject | null>;
+  get(key: string): Promise<(StorageObject & { body: ReadableStream }) | null>;
+  put(key: string, value: ReadableStream | Blob, options: StoragePutOptions): Promise<unknown>;
+  delete(keys: string | string[]): Promise<void>;
+  list(options: R2ListOptions): Promise<StoragePage>;
+}
+
 export interface PublicStorageEnv {
-  RELEASE_ASSETS?: R2Bucket;
+  RELEASE_ASSETS?: ObjectBucket;
   ASSET_PUBLIC_BASE_URL?: string;
 }
 
@@ -17,10 +35,6 @@ export interface PublicStorageObject {
   httpMetadata: Record<string, string>;
   customMetadata: Record<string, string>;
   publicUrl: string;
-}
-
-interface StorageListOptionsWithMetadata extends R2ListOptions {
-  include?: Array<"httpMetadata" | "customMetadata">;
 }
 
 export interface StorageListQuery {
@@ -93,7 +107,7 @@ function serializeChecksums(checksums: R2Checksums): Record<string, string> {
   return result;
 }
 
-export function serializeStorageObject(object: R2Object, baseUrl: string): PublicStorageObject {
+export function serializeStorageObject(object: StorageObject, baseUrl: string): PublicStorageObject {
   const url = publicAssetUrl(baseUrl, object.key);
   if (!url) throw new Error("Public asset storage is not configured.");
   return {
@@ -111,18 +125,18 @@ export function serializeStorageObject(object: R2Object, baseUrl: string): Publi
 }
 
 export async function listStorageObjects(
-  bucket: R2Bucket,
+  bucket: ObjectBucket,
   baseUrl: string,
   prefix: string,
   query: StorageListQuery,
 ): Promise<{ objects: PublicStorageObject[]; nextCursor: string | null }> {
-  const options: StorageListOptionsWithMetadata = {
+  const options: R2ListOptions = {
     prefix,
     limit: query.limit,
     cursor: query.cursor,
     include: ["httpMetadata", "customMetadata"],
   };
-  const result = await bucket.list(options as R2ListOptions);
+  const result = await bucket.list(options);
   return {
     objects: result.objects.map((object) => serializeStorageObject(object, baseUrl)),
     nextCursor: result.truncated ? result.cursor || null : null,

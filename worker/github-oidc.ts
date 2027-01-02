@@ -16,12 +16,14 @@ type GitHubJwk = JsonWebKey & {
 
 export interface GitHubOidcEnv {
   GITHUB_OIDC_AUDIENCE?: string;
+  GITHUB_OIDC_AUDIENCES?: readonly string[];
   GITHUB_OIDC_REPOSITORY_ID?: string;
   GITHUB_OIDC_WORKFLOW_REF?: string;
 }
 
 export interface GitHubOidcTrust {
   audience: string;
+  audiences?: readonly string[];
   repositoryId: string;
   workflowRef: string;
 }
@@ -72,6 +74,7 @@ async function loadGitHubJwks(force = false): Promise<GitHubJwk[]> {
   }
   const response = await fetch(GITHUB_OIDC_JWKS_URL, {
     headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) throw new Error(`GitHub OIDC JWKS returned ${response.status}.`);
   const body = await response.json() as unknown;
@@ -82,9 +85,10 @@ async function loadGitHubJwks(force = false): Promise<GitHubJwk[]> {
   return keys;
 }
 
-function audienceMatches(value: unknown, expected: string): boolean {
-  if (typeof value === "string") return value === expected;
-  return Array.isArray(value) && value.length === 1 && value[0] === expected;
+function audienceMatches(value: unknown, trust: GitHubOidcTrust): boolean {
+  const audience = Array.isArray(value) && value.length === 1 ? value[0] : value;
+  if (typeof audience !== "string") return false;
+  return trust.audiences ? trust.audiences.includes(audience) : audience === trust.audience;
 }
 
 function numericDate(value: unknown): value is number {
@@ -92,9 +96,11 @@ function numericDate(value: unknown): value is number {
 }
 
 export function githubOidcTrustFromEnv(env: GitHubOidcEnv): GitHubOidcTrust | null {
-  if (!env.GITHUB_OIDC_AUDIENCE || !env.GITHUB_OIDC_REPOSITORY_ID || !env.GITHUB_OIDC_WORKFLOW_REF) return null;
+  const audience = env.GITHUB_OIDC_AUDIENCES?.[0] ?? env.GITHUB_OIDC_AUDIENCE;
+  if (!audience || !env.GITHUB_OIDC_REPOSITORY_ID || !env.GITHUB_OIDC_WORKFLOW_REF) return null;
   return {
-    audience: env.GITHUB_OIDC_AUDIENCE,
+    audience,
+    audiences: env.GITHUB_OIDC_AUDIENCES,
     repositoryId: env.GITHUB_OIDC_REPOSITORY_ID,
     workflowRef: env.GITHUB_OIDC_WORKFLOW_REF,
   };
@@ -144,7 +150,7 @@ export async function verifyGitHubOidcToken(
     const claims = decodeJson(encodedClaims);
     const now = Math.floor(Date.now() / 1000);
     return claims.iss === GITHUB_OIDC_ISSUER &&
-      audienceMatches(claims.aud, trust.audience) &&
+      audienceMatches(claims.aud, trust) &&
       numericDate(claims.exp) && claims.exp > now - CLOCK_SKEW_SECONDS &&
       numericDate(claims.nbf) && claims.nbf <= now + CLOCK_SKEW_SECONDS &&
       numericDate(claims.iat) && claims.iat <= now + CLOCK_SKEW_SECONDS &&

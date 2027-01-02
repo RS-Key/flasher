@@ -18,11 +18,11 @@ import {
   type GitHubOidcTrust,
   verifyGitHubOidcToken,
 } from "./github-oidc";
-import { assetRedirect, listStorageObjects, parseStorageListQuery, publicAssetUrl } from "./storage";
+import { assetRedirect, listStorageObjects, parseStorageListQuery, publicAssetUrl, type ObjectBucket } from "./storage";
 
 const MAX_ASSET_SIZE = 32 * 1024 * 1024;
 const MAX_UPLOAD_SIZE = 96 * 1024 * 1024;
-const MAX_METADATA_SIZE = 1024 * 1024;
+export const MAX_METADATA_SIZE = 1024 * 1024;
 const MAX_DUE_CLEANUPS = 25;
 const RETENTION_SECONDS = 365 * 24 * 60 * 60;
 const DEFAULT_LIMIT = 20;
@@ -30,9 +30,11 @@ const MAX_LIMIT = 50;
 
 export interface PreviewEnv extends GitHubOidcEnv {
   PREVIEWS?: D1Database;
-  RELEASE_ASSETS?: R2Bucket;
+  RELEASE_ASSETS?: ObjectBucket;
   ASSET_PUBLIC_BASE_URL?: string;
   PREVIEW_TASKS?: Queue<PreviewTask>;
+  READ_ONLY?: string;
+  PREVIEW_ARCHIVE_UPLOADS_ONLY?: boolean;
 }
 
 export type PreviewTask =
@@ -806,6 +808,7 @@ export async function handlePreviewRequest(request: Request, env: PreviewEnv): P
   if (url.pathname === "/api/previews") {
     if (request.method === "POST") {
       const isJson = request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json");
+      if (!isJson && env.PREVIEW_ARCHIVE_UPLOADS_ONLY) return invalid("Send preview metadata and a tar.zst archive.", 415);
       return isJson ? startArchiveUpload(request, env) : uploadPreview(request, env);
     }
     if (request.method === "GET") return listPreviews(request, env);

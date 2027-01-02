@@ -210,6 +210,15 @@ describe("preview upload contract", () => {
       .resolves.toBe(false);
   });
 
+  it("accepts either configured upload audience and rejects audience arrays with other entries", async () => {
+    const old = "https://rskey.fob.wtf/api/previews";
+    const trust = { ...OIDC_TRUST, audiences: [OIDC_TRUST.audience, old] };
+    for (const [aud, expected] of [[old, true], [[trust.audience], true], [[old, "other"], false]] as const) {
+      const { token, jwk } = await signedOidcToken({ aud });
+      await expect(verifyGitHubOidcToken(token, trust, async () => [jwk])).resolves.toBe(expected);
+    }
+  });
+
   it("routes preview assets by their source type", () => {
     expect(assetUrl({
       source: "preview",

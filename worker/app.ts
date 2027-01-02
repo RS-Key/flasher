@@ -20,6 +20,7 @@ import {
   parseAssetPublicBaseUrl,
   parseStorageListQuery,
   publicAssetUrl,
+  type ObjectBucket,
 } from "./storage";
 
 const RELEASES_KEY = "releases:v3";
@@ -38,10 +39,14 @@ export const CLEANUP_PREVIEWS_CRON = "40 3 * * *";
 
 export interface Env extends PreviewEnv {
   ASSETS?: Fetcher;
-  GITHUB_CACHE?: KVNamespace;
-  RELEASE_ASSETS?: R2Bucket;
+  GITHUB_CACHE?: {
+    get<T>(key: string, type: "json"): Promise<T | null>;
+    put(key: string, value: string): Promise<void>;
+  };
+  RELEASE_LIMITS?: { attestations: number; mirrorDownloads: number };
   ASSET_PUBLIC_BASE_URL?: string;
   GITHUB_TOKEN?: string;
+  UPSTREAM_SIGNAL?: AbortSignal;
   /** "signature" verifies the keyless signature here. It needs more CPU time than Workers Free permits. */
   RELEASE_ATTESTATION_MODE?: string;
   /** When set, page requests go to this origin and only /api/ stays on this Worker. */
@@ -89,6 +94,13 @@ function json(data: unknown, init?: ResponseInit): Response {
   const headers = new Headers(init?.headers);
   headers.set("Content-Type", "application/json; charset=utf-8");
   return new Response(JSON.stringify(data), { ...init, headers });
+}
+
+export function readOnlyResponse(): Response {
+  return json({ error: "The service is read-only." }, {
+    status: 503,
+    headers: { "Retry-After": "300", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
+  });
 }
 
 function defaultEdgeCache(): Cache | undefined {
@@ -154,16 +166,21 @@ function githubHeaders(env: Env, etag?: string): Headers {
 }
 
 // A token scoped to the previous owner can lose access to the public repository.
-const fetchPublicGitHub: typeof fetch = async (input, init) => {
-  const response = await fetch(input, init);
-  if (response.status !== 401 && response.status !== 403) return response;
-  const headers = new Headers(init?.headers);
-  if (!headers.has("Authorization") || response.headers.has("Retry-After") ||
-      response.headers.get("X-RateLimit-Remaining") === "0") return response;
-  await response.body?.cancel();
-  headers.delete("Authorization");
-  return fetch(input, { ...init, headers });
-};
+function githubFetch(env: Env): typeof fetch {
+  return async (input, init) => {
+    const signal = env.UPSTREAM_SIGNAL
+      ? AbortSignal.any([env.UPSTREAM_SIGNAL, AbortSignal.timeout(60000)])
+      : init?.signal;
+    const response = await fetch(input, { ...init, signal });
+    if (response.status !== 401 && response.status !== 403) return response;
+    const headers = new Headers(init?.headers);
+    if (!headers.has("Authorization") || response.headers.has("Retry-After") ||
+        response.headers.get("X-RateLimit-Remaining") === "0") return response;
+    await response.body?.cancel();
+    headers.delete("Authorization");
+    return fetch(input, { ...init, headers, signal });
+  };
+}
 
 function sanitizeReleases(raw: GitHubRelease[]): Release[] {
   return raw.filter((release) => !release.draft && Number.isSafeInteger(release.id)).map((release) => {
@@ -231,10 +248,10 @@ async function verifyReleases(
       : release;
   });
   const missing = releases.filter((release) => !release.attestation);
-  const pending = missing.slice(0, MAX_ATTESTATIONS_PER_REFRESH);
+  const pending = missing.slice(0, env.RELEASE_LIMITS?.attestations ?? MAX_ATTESTATIONS_PER_REFRESH);
   if (pending.length) {
     // The fetch also checks the attestation claims: repository, tag, and every asset SHA-256.
-    const attestations = await fetchReleaseAttestations(pending, githubHeaders(env), fetchPublicGitHub);
+    const attestations = await fetchReleaseAttestations(pending, githubHeaders(env), githubFetch(env));
     // Load the certificate code only when it is necessary. It increases startup time and memory use.
     const verifySignature = mode === "signature"
       ? (await import("../lib/release-attestation-server")).verifyReleaseAttestationServer
@@ -252,10 +269,26 @@ async function verifyReleases(
   };
 }
 
-async function getReleases(env: Env, force = false): Promise<{ value: CachedReleases; stale: boolean; source: string }> {
+type ReleaseResult = { value: CachedReleases; stale: boolean; source: string };
+const nativeRefreshes = new WeakMap<Env, Promise<ReleaseResult>>();
+
+function getReleases(env: Env, force = false): Promise<ReleaseResult> {
+  if (!env.RELEASE_LIMITS) return loadReleases(env, force);
+  const pending = nativeRefreshes.get(env);
+  if (pending) return pending;
+  const refresh = loadReleases(env, force).finally(() => nativeRefreshes.delete(env));
+  nativeRefreshes.set(env, refresh);
+  return refresh;
+}
+
+async function loadReleases(env: Env, force: boolean): Promise<ReleaseResult> {
   const now = Date.now();
   const cached = await readCachedReleases(env);
   const cachedIsStale = Boolean(cached && now - cached.refreshedAt >= STALE_AFTER);
+  if (env.READ_ONLY === "1") {
+    if (!cached) throw new Error("No verified release catalog is cached.");
+    return { value: cached, stale: cachedIsStale, source: cachedIsStale ? "KV-STALE" : "KV" };
+  }
   if (!force && cached && !cachedIsStale) return { value: cached, stale: false, source: "KV" };
   if (!force && cached?.retryAfter && cached.retryAfter > now) return { value: cached, stale: true, source: "KV-STALE" };
 
@@ -263,7 +296,7 @@ async function getReleases(env: Env, force = false): Promise<{ value: CachedRele
     // A 304 response keeps the cached releases, so do not ask for one when they need more verification.
     const mode = attestationMode(env);
     const etag = cached?.releases.every((release) => verificationSatisfies(release, mode)) ? cached.etag : undefined;
-    const response = await fetchPublicGitHub(`${RS_KEY_RELEASE_API}?per_page=100`, {
+    const response = await githubFetch(env)(`${RS_KEY_RELEASE_API}?per_page=100`, {
       headers: githubHeaders(env, etag),
     });
 
@@ -274,12 +307,23 @@ async function getReleases(env: Env, force = false): Promise<{ value: CachedRele
     }
     if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
 
-    const candidates = sanitizeReleases(await response.json() as GitHubRelease[]);
+    const raw = await response.json() as GitHubRelease[];
+    let next = Boolean(env.RELEASE_LIMITS && response.headers.get("Link")?.includes('rel="next"'));
+    const paginated = next;
+    for (let page = 2; next; page++) {
+      const part = await githubFetch(env)(`${RS_KEY_RELEASE_API}?per_page=100&page=${page}`, {
+        headers: githubHeaders(env),
+      });
+      if (!part.ok) throw new Error(`GitHub returned ${part.status} for release page ${page}`);
+      raw.push(...await part.json() as GitHubRelease[]);
+      next = Boolean(part.headers.get("Link")?.includes('rel="next"'));
+    }
+    const candidates = sanitizeReleases(raw);
     if (!candidates.length) throw new Error("GitHub returned no release.");
     const { releases, complete } = await verifyReleases(candidates, env, cached?.releases);
     const value: CachedReleases = {
       // Without an ETag, the next refresh continues with the remaining releases.
-      etag: complete ? response.headers.get("ETag") || undefined : undefined,
+      etag: complete && !paginated ? response.headers.get("ETag") || undefined : undefined,
       refreshedAt: now,
       releases,
     };
@@ -329,8 +373,11 @@ function hashBytes(hex: string): ArrayBuffer {
   return bytes.buffer;
 }
 
-async function fetchAsset(tag: string, name: string, size: number): Promise<Response> {
-  const response = await fetch(sourceUrl(tag, name), { redirect: "follow" });
+async function fetchAsset(tag: string, name: string, size: number, signal?: AbortSignal): Promise<Response> {
+  const response = await fetch(sourceUrl(tag, name), {
+    redirect: "follow",
+    signal: signal && AbortSignal.any([signal, AbortSignal.timeout(60000)]),
+  });
   if (!response.ok || !response.body) throw new Error(`GitHub asset download returned ${response.status}`);
   const contentLength = response.headers.get("Content-Length");
   if (!contentLength || Number(contentLength) !== size) throw new Error("GitHub asset size does not match release metadata.");
@@ -366,13 +413,14 @@ async function serveAsset(request: Request, env: Env, assetId: number): Promise<
     response.headers.set("X-RS-Key-Cache", "STORAGE-HIT");
     return response;
   }
+  if (env.READ_ONLY === "1") return readOnlyResponse();
 
   try {
     const manifest = await readCachedReleases(env);
     let releases = manifest?.releases ?? [];
     // A direct GitHub catalog may include a new tag before the next KV refresh.
     if (!releases.some((release) => release.tag === tag)) {
-      const response = await fetchPublicGitHub(`${RS_KEY_RELEASE_API}/tags/${tag}`, {
+      const response = await githubFetch(env)(`${RS_KEY_RELEASE_API}/tags/${tag}`, {
         headers: githubHeaders(env),
       });
       if (response.status === 404) return json({ error: "Unknown release tag." }, { status: 404 });
@@ -385,15 +433,7 @@ async function serveAsset(request: Request, env: Env, assetId: number): Promise<
 
     const origin = await fetchAsset(tag, name, size);
     if (!origin.body) throw new Error("GitHub asset stream is missing.");
-    await env.RELEASE_ASSETS.put(key, origin.body, {
-      sha256: hashBytes(sha256),
-      httpMetadata: {
-        contentType: "application/octet-stream",
-        contentDisposition: contentDisposition(name),
-        cacheControl: "public, max-age=31536000, immutable",
-      },
-      customMetadata: { assetId: String(assetId), filename: name, sha256, tag },
-    });
+    await storeMirrorAsset(env.RELEASE_ASSETS, tag, { id: assetId, name, size, sha256 }, origin.body);
     const response = assetRedirect(env.ASSET_PUBLIC_BASE_URL, key, "public, max-age=31536000, immutable")!;
     response.headers.set("X-RS-Key-Cache", "STORAGE-MISS");
     return response;
@@ -444,9 +484,17 @@ async function listReleaseStorage(request: Request, env: Env): Promise<Response>
   }
 }
 
-async function mirrorAsset(bucket: R2Bucket, tag: string, asset: ReleaseAsset): Promise<void> {
-  const response = await fetchAsset(tag, asset.name, asset.size);
-  await bucket.put(releaseStorageKey(tag, asset.name), response.body, {
+export async function mirrorAsset(bucket: ObjectBucket, tag: string, asset: ReleaseAsset, signal?: AbortSignal): Promise<void> {
+  if (!safeTag(tag) || !safeName(asset.name) || !Number.isSafeInteger(asset.size) ||
+      asset.size <= 0 || asset.size > MAX_ASSET_SIZE || !/^[0-9a-f]{64}$/.test(asset.sha256)) {
+    throw new Error("Invalid release asset metadata.");
+  }
+  const response = await fetchAsset(tag, asset.name, asset.size, signal);
+  await storeMirrorAsset(bucket, tag, asset, response.body!);
+}
+
+async function storeMirrorAsset(bucket: ObjectBucket, tag: string, asset: ReleaseAsset, body: ReadableStream) {
+  await bucket.put(releaseStorageKey(tag, asset.name), body, {
     sha256: hashBytes(asset.sha256),
     httpMetadata: {
       contentType: "application/octet-stream",
@@ -483,9 +531,10 @@ async function syncMirror(env: Env): Promise<void> {
       return current?.size !== asset.size || current.sha256 !== asset.sha256;
     });
   let failures = 0;
-  for (const { tag, asset } of missing.slice(0, MAX_MIRROR_DOWNLOADS)) {
+  for (const { tag, asset } of missing.slice(0, env.RELEASE_LIMITS?.mirrorDownloads ?? MAX_MIRROR_DOWNLOADS)) {
+    if (env.UPSTREAM_SIGNAL?.aborted) return;
     try {
-      await mirrorAsset(env.RELEASE_ASSETS, tag, asset);
+      await mirrorAsset(env.RELEASE_ASSETS, tag, asset, env.UPSTREAM_SIGNAL);
     } catch (error) {
       failures++;
       console.error(`Could not mirror ${releaseStorageKey(tag, asset.name)}`, error);
@@ -571,6 +620,9 @@ export function createWorker(pages?: PageHandler) {
     async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
       const url = new URL(request.url);
       if (url.pathname.startsWith("/api/")) {
+        if (env.READ_ONLY === "1" && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+          return readOnlyResponse();
+        }
         const response = await handleApiRequest(request, url, env, ctx);
         return request.method === "GET" ? withPublicCors(response) : response;
       }
@@ -580,6 +632,7 @@ export function createWorker(pages?: PageHandler) {
     },
 
     async scheduled(controller: { cron: string }, env: Env, ctx: WorkerContext): Promise<void> {
+      if (env.READ_ONLY === "1") return;
       if (controller.cron === REFRESH_RELEASES_CRON) {
         ctx.waitUntil(getReleases(env, true));
       } else if (controller.cron === MIRROR_ASSETS_CRON) {
