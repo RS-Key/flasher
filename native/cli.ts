@@ -34,7 +34,7 @@ async function openStorage(create: boolean, signal?: AbortSignal) {
 
 async function main(args: string[]) {
   const [command, source, target] = args;
-  if (command === "import-d1" && args.length === 3) {
+  if ((command === "import" || command === "import-d1") && args.length === 3) {
     try {
       console.table(importD1(source, target, "migrations"));
     } catch (error) {
@@ -87,7 +87,7 @@ async function main(args: string[]) {
     }
     return;
   }
-  throw new Error("Use serve, import-d1 <export> <database>, or check-objects <database> [--show-keys].");
+  throw new Error("Use serve, import <export> <database>, or check-objects <database> [--show-keys].");
 }
 
 process.umask(0o077);

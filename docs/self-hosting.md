@@ -4,6 +4,41 @@ Build with Node.js 26. The Node process serves the Vinext export, verifies the r
 catalog, mirrors release files, and runs the preview API. Nginx terminates HTTPS.
 Run one instance per database and object store.
 
+## Install
+
+Download `rs-key-flasher-VERSION.tar.gz` and `SHA256SUMS` from the same
+[GitHub release](https://github.com/RS-Key/flasher/releases).
+
+```sh
+sha256sum -c SHA256SUMS
+tar -xzf rs-key-flasher-VERSION.tar.gz
+cd rs-key-flasher-VERSION
+PUBLIC_URL=https://flash.rskey.dev LEGACY_PUBLIC_URL=https://rskey.fob.wtf node dist/native/cli.js serve
+```
+
+The archive runs on Linux amd64 and arm64 with Node.js 26. It includes the
+runtime dependencies and the `import` and `check-objects` commands. Run these
+commands from the extracted directory.
+
+The same files are in `ghcr.io/rs-key/flasher:VERSION` for both architectures.
+The image listens on port 8080 and runs as UID and GID 10001. Use a volume at
+`/data`, or a host directory writable by that user. Grant that user read access
+to the mounted export. With S3 storage, pass
+`-e OBJECT_DIR=` along with the S3 settings.
+
+```sh
+docker run --rm -v flasher-data:/data -v "$PWD/dump.sql:/dump.sql:ro" \
+  ghcr.io/rs-key/flasher:VERSION import /dump.sql /data/flasher.sqlite
+docker run --rm -p 127.0.0.1:8080:8080 -v flasher-data:/data \
+  -e PUBLIC_URL=https://flash.rskey.dev -e LEGACY_PUBLIC_URL=https://rskey.fob.wtf \
+  ghcr.io/rs-key/flasher:VERSION
+```
+
+Each image or archive contains the static site from its build. The server
+refreshes and verifies new firmware releases while it runs, without a new build.
+
+## Build from source
+
 ```sh
 npm ci
 npm run build:native
@@ -87,7 +122,7 @@ older multipart upload and has its own archiver.
 
    ```sh
    wrangler d1 export rs-key-flasher-previews --remote -c wrangler.api.jsonc --output dump.sql
-   npm run import:d1 -- dump.sql /var/lib/rs-key-flasher/flasher.sqlite
+   node dist/native/cli.js import dump.sql /var/lib/rs-key-flasher/flasher.sqlite
    ```
 
    The import preserves the D1 migration ledger, compares table counts, and
@@ -101,7 +136,7 @@ older multipart upload and has its own archiver.
    `--show-keys` to list affected keys in a private terminal.
 
    ```sh
-   npm run check:objects -- /var/lib/rs-key-flasher/flasher.sqlite
+   node dist/native/cli.js check-objects /var/lib/rs-key-flasher/flasher.sqlite
    ```
 
 6. Start the service and test both virtual hosts through nginx before switching

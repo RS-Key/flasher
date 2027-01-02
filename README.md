@@ -15,6 +15,34 @@ or `display` for the Waveshare Touch-LCD-2.8 V1 (CST328). V2 needs a
 [separate build](https://docs.rskey.dev/guides/display.html#building-and-flashing).
 The link only selects a board. Check the selection before connecting a device.
 
+## Container image
+
+Release images for Linux amd64 and arm64 are published to
+`ghcr.io/rs-key/flasher`. Set the public URL and mount a volume for the database
+and objects.
+
+```sh
+docker run --rm -p 8080:8080 -v flasher-data:/data \
+  -e PUBLIC_URL=http://localhost:8080 ghcr.io/rs-key/flasher:latest
+```
+
+To enable anonymous pulls, set the package visibility to Public after the first
+publish. [GitHub Container Registry documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#pushing-container-images)
+
+## Linux archive
+
+Download and verify `rs-key-flasher-VERSION.tar.gz` from
+[Releases](https://github.com/RS-Key/flasher/releases). Extract it and run this
+command from the extracted directory with Node.js 26.
+
+```sh
+PUBLIC_URL=http://localhost:8080 node dist/native/cli.js serve
+```
+
+The image and archive contain the static site from their build. The running
+server refreshes the verified firmware catalog, so new firmware releases appear
+without a new image or archive.
+
 ## Development
 
 Requires Node.js 24.11 or newer.

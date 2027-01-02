@@ -1,0 +1,129 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+      rc: ${{ steps.validate.outputs.rc }}
+      exists: ${{ steps.validate.outputs.exists }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the tag with the version of the package
+        id: validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]]; then
+            echo "Expected vX.Y.Z or vX.Y.Z-rc.N" >&2
+            exit 1
+          fi
+          [[ $(node -p 'require("./package.json").version') == "${version%-rc.*}" ]] ||
+            { echo "package.json has another version" >&2; exit 1; }
+          {
+            echo "version=$version"
+            if [[ "$version" == *-rc.* ]]; then echo rc=true; else echo rc=false; fi
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then echo exists=true; else echo exists=false; fi
+          } >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: version
+    if: needs.version.outputs.exists == 'false'
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    needs: [version, checks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist
+      - name: Unpack the tested archive
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          install -d -m 755 image/app
+          tar --same-permissions --no-same-owner -xzf "dist/rs-key-flasher-$VERSION.tar.gz" -C image/app --strip-components=1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Smoke-test the image before the push
+        run: |
+          docker buildx build --load --tag rs-key-flasher:test -f Dockerfile image
+          bash scripts/check-native-image.sh rs-key-flasher:test
+      - name: Push the image for both architectures
+        env:
+          REF: ghcr.io/${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+          RC: ${{ needs.version.outputs.rc }}
+        run: |
+          REF="${REF,,}"
+          tags=(--tag "$REF:$VERSION")
+          if [[ "$RC" == false ]]; then tags+=(--tag "$REF:${VERSION%.*}" --tag "$REF:latest"); fi
+          docker buildx build --push --platform linux/amd64,linux/arm64 "${tags[@]}" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            -f Dockerfile image
+          docker buildx imagetools inspect "$REF:$VERSION"
+
+  release:
+    needs: [version, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist
+      - working-directory: dist
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: sha256sum "rs-key-flasher-$VERSION.tar.gz" > SHA256SUMS
+      # GitHub has attestations only for public repositories.
+      - if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Publish the release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RC: ${{ needs.version.outputs.rc }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then exit 0; fi
+          flags=()
+          if [[ "$RC" == true ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${flags[@]}" ./*
