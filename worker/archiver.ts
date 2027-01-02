@@ -14,10 +14,15 @@ interface ArchiverEnv extends PreviewEnv {
 // Optional Worker for Workers Paid. It compresses builds that the publisher uploaded as individual files.
 const archiver = {
   async scheduled(_controller: unknown, env: ArchiverEnv, ctx: Pick<ExecutionContext, "waitUntil">): Promise<void> {
+    if (env.READ_ONLY === "1") return;
     ctx.waitUntil(reconcilePreviewArchives(env));
   },
 
   async queue(batch: MessageBatch<PreviewTask>, env: ArchiverEnv): Promise<void> {
+    if (env.READ_ONLY === "1") {
+      batch.retryAll({ delaySeconds: 3600 });
+      return;
+    }
     for (const message of batch.messages) {
       const task = message.body;
       if (task?.schemaVersion !== 1 || !/^[0-9]+:[0-9]+$/.test(task.buildId) ||

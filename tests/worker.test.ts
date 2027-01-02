@@ -442,7 +442,7 @@ describe("Worker cache", () => {
     expect(bucket.list).toHaveBeenCalledTimes(1);
   });
 
-  it("mirrors a limited number of missing assets and continues in the next run", async () => {
+  it("uses the Worker mirror cap and can mirror all missing assets natively", async () => {
     const kv = new MemoryKv();
     const assets = Array.from({ length: 13 }, (_, index) => ({ ...asset, id: index + 1, name: `file-${index}.uf2` }));
     kv.values.set("releases:v3", JSON.stringify({ refreshedAt: Date.now(), releases: [{ ...cachedRelease(), assets }] }));
@@ -472,6 +472,12 @@ describe("Worker cache", () => {
     await syncMirror(env);
     expect(fetcher).not.toHaveBeenCalled();
     expect(kvPut).not.toHaveBeenCalled();
+    objects.clear();
+    await syncMirror({
+      GITHUB_CACHE: kv, RELEASE_ASSETS: storage,
+      RELEASE_LIMITS: { attestations: Infinity, mirrorDownloads: Infinity },
+    } as never);
+    expect(objects.size).toBe(13);
   });
 
   it("continues with other assets and reports the failure when one copy fails", async () => {
@@ -575,6 +581,20 @@ describe("Release attestation mode", () => {
     expect(vi.mocked(fetchReleaseAttestations).mock.calls.map(([releases]) => releases.length)).toEqual([40, 5]);
     expect(fetcher.mock.calls.map(([, init]) => init.headers.get("If-None-Match"))).toEqual([null, null, "list"]);
   });
+
+  it("verifies the entire native catalog, including later GitHub pages", async () => {
+    const releases = github(101);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new URL(url).searchParams.has("page")
+      ? Response.json(releases.slice(100))
+      : Response.json(releases.slice(0, 100), { headers: { Link: '<https://api.github.com/>; rel="next"', ETag: "page" } })));
+    const { value } = await getReleases({
+      RELEASE_ATTESTATION_MODE: "signature",
+      RELEASE_LIMITS: { attestations: Infinity, mirrorDownloads: Infinity },
+    }, true);
+    expect(value.releases).toHaveLength(101);
+    expect(value.releases.every((release) => release.serverVerification === "signature")).toBe(true);
+    expect(value.etag).toBeUndefined();
+  });
 });
 
 describe("Public API CORS", () => {
@@ -631,6 +651,20 @@ describe("Old domain redirect", () => {
 });
 
 describe("Scheduled jobs", () => {
+  it("freezes uploads and scheduled mutations in read-only mode", async () => {
+    const ctx = context();
+    const env = { READ_ONLY: "1" };
+    const response = await apiWorker.fetch(new Request("https://flasher.test/api/previews", {
+      method: "POST",
+    }), env, ctx);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("300");
+    for (const cron of [REFRESH_RELEASES_CRON, MIRROR_ASSETS_CRON, CLEANUP_PREVIEWS_CRON]) {
+      await apiWorker.scheduled({ cron }, env, ctx);
+    }
+    expect(ctx.pending).toEqual([]);
+  });
+
   it("runs one job for each trigger and rejects an unknown trigger", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const fetcher = vi.fn(async () => new Response("down", { status: 503 }));
